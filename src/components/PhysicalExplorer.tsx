@@ -797,14 +797,16 @@ export function PhysicalExplorer({
                     <span
                       className={cn(
                         "text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider",
-                        c.severity === "CRITICAL"
+                        !c.severity
+                          ? "bg-slate-800 text-slate-400 border border-slate-700"
+                          : c.severity === "CRITICAL"
                           ? "bg-red-500/10 text-red-500 border border-red-500/20"
                           : c.severity === "HIGH"
                             ? "bg-orange-500/10 text-orange-500 border border-orange-500/20"
                             : "bg-amber-500/10 text-amber-500 border border-amber-500/20",
                       )}
                     >
-                      {c.severity || "MEDIUM"}
+                      {c.severity || "UNASSESSED"}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-400 line-clamp-2 mt-1.5 font-mono">
@@ -893,7 +895,7 @@ export function PhysicalExplorer({
                             Layer (Z):
                           </span>
                           <span className="text-indigo-400 text-[9px]">
-                            {sc.layer || "Base"}
+                            {sc.layer || "Unavailable"}
                           </span>
                         </div>
                       </div>
