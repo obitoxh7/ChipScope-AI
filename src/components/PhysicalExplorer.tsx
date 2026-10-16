@@ -19,9 +19,11 @@ import {
   Crosshair,
 } from "lucide-react";
 import { TclExecutionConsole } from "./TclExecutionConsole";
+import type { PlacementSequence } from '../lib/capturePresentation';
 
 export interface PhysicalExplorerProps {
   readOnly?: boolean;
+  pathSequence?: PlacementSequence;
   coordinates: HotspotCoordinate[];
   onAction: (prompt: string) => void;
   selectedHotspotIds?: string[];
@@ -59,6 +61,7 @@ export function PhysicalExplorer({
   onSelectHotspot,
   tclOutput,
   readOnly = false,
+  pathSequence,
 }: PhysicalExplorerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [localSelectedCoords, setLocalSelectedCoords] = useState<HotspotCoordinate[]>([]);
@@ -74,8 +77,8 @@ export function PhysicalExplorer({
     const types = new Set(realCoordinates.map((c) => LAYER_MAPPING[c.type] || "annotations"));
     return {
       grid: true,
-      die: true,
-      core: true,
+      die: false,
+      core: false,
       macros: types.has("macros"),
       placement: types.has("placement"),
       routing: types.has("routing"),
@@ -232,8 +235,9 @@ export function PhysicalExplorer({
   const isHotspotRelatedToPath = (c: HotspotCoordinate) => {
     if (!selectedPathId) return false;
     return (
+      pathSequence?.segments.some(s => s.some(p => p.id === c.id)) ||
       c.relatedNodes?.some(
-        (rn) => rn.includes(selectedPathId) || selectedPathId.includes(rn),
+        (rn) => rn === selectedPathId,
       ) || false
     );
   };
@@ -292,23 +296,7 @@ export function PhysicalExplorer({
       ctx.stroke();
     }
 
-    // Draw Die Boundary
-    if (activeLayers.die) {
-      ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 4 / transform.scale;
-      ctx.fillRect(bounds.minX - 50, bounds.minY - 50, bounds.width + 100, bounds.height + 100);
-      ctx.strokeRect(bounds.minX - 50, bounds.minY - 50, bounds.width + 100, bounds.height + 100);
-    }
-
-    // Draw Core Boundary
-    if (activeLayers.core) {
-      ctx.strokeStyle = "#06b6d4";
-      ctx.lineWidth = 2 / transform.scale;
-      ctx.setLineDash([10 / transform.scale, 10 / transform.scale]);
-      ctx.strokeRect(bounds.minX, bounds.minY, bounds.width, bounds.height);
-      ctx.setLineDash([]);
-    }
+    // bounds are padded view extents, never source-backed die/core geometry.
 
     // Virtualized Object Rendering
     for (const c of realCoordinates) {
@@ -372,6 +360,18 @@ export function PhysicalExplorer({
     }
 
     ctx.globalAlpha = 1.0;
+    if (selectedPathId && pathSequence) {
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2 / transform.scale;
+      ctx.setLineDash([6 / transform.scale, 4 / transform.scale]);
+      for (const segment of pathSequence.segments) {
+        if (segment.length < 2) continue;
+        ctx.beginPath();
+        segment.forEach((c, i) => i ? ctx.lineTo(...c.point) : ctx.moveTo(...c.point));
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
     
     // Draw Selection Box
     if (isSelecting && selectionBox) {
@@ -430,7 +430,7 @@ export function PhysicalExplorer({
     ctx.fillRect(0, 0, 20, 20);
     ctx.restore();
 
-  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, isSelecting, selectionBox, bounds]);
+  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds]);
 
   // Minimap Rendering
   useEffect(() => {
@@ -453,7 +453,7 @@ export function PhysicalExplorer({
     ctx.scale(mapScale, mapScale);
     ctx.translate(-(bounds.minX - 50), -(bounds.minY - 50));
 
-    // Draw Core
+    // Padded view extent for minimap navigation; not a physical core boundary.
     ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
     ctx.strokeStyle = "#475569";
     ctx.lineWidth = 2 / mapScale;

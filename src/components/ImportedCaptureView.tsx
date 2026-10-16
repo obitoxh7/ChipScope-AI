@@ -4,6 +4,7 @@ import { importedSpatialEvidence } from '../lib/importedSpatialEvidence';
 import { TimingPathExplorer } from './TimingPathExplorer';
 import { PhysicalExplorer } from './PhysicalExplorer';
 import { HistoricalInvestigationPreview } from './HistoricalInvestigationPreview';
+import { comparisonPaths, placementSequence, DELAY_BREAKDOWN } from '../lib/capturePresentation';
 
 export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const result = useMemo(() => {
@@ -13,6 +14,7 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [hotspots, setHotspots] = useState<string[]>([]);
   const view = result.view;
+  const sequence = useMemo(() => view ? placementSequence(view, view.paths.find(p => p.id === selected)) : null, [view, selected]);
   useEffect(() => {
     setSelected(view?.findings[0]?.timingPathId || view?.paths[0]?.id || null);
     setHotspots(view?.findings[0]?.hotspotIds || []);
@@ -23,6 +25,7 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const resolved = view.resolutions.filter(r => r.state === 'EXACT' || r.state === 'NORMALIZED');
   const selectPath = (id: string) => { setSelected(id); setHotspots(view.findings.find(f => f.timingPathId === id)?.hotspotIds || []); };
   const selectedPaths = view.paths.filter(p=>p.id===selected);
+  const cases = comparisonPaths(view);
   const selectedReports = reports.filter(r=>r.metrics.timing_paths?.some(p=>p.id===selected));
   const selection = selectedPaths.length===1 && selectedReports.length===1 && selected
     ? {captureId:view.capture.captureId,manifestSha256:view.capture.manifestSha256,reportId:selectedReports[0].id,timingPathId:selected} : null;
@@ -39,6 +42,21 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
       <p>Tool image: {view.capture.tool.imageId}; executable SHA-256: {view.capture.tool.executableSha256}</p>
       {reports.map(r => <p key={r.id}>{r.fileName} · SHA-256 {r.ingestionIdentity?.artifactChecksum} · report {r.id} · {r.status}</p>)}
     </details>
+    {cases.length > 0 && <section aria-label="Engineering comparison" className="space-y-2 rounded border border-white/20 p-3">
+      <label htmlFor="capture-case">Compare source-backed cases</label>
+      <select id="capture-case" data-testid="capture-case" className="block w-full min-w-0 rounded bg-slate-950 p-2" value={cases.some(p=>p.id===selected) ? selected! : ''} onChange={e=>{if(e.target.value)selectPath(e.target.value);}}>
+        <option value="" disabled>Select a comparison case</option>
+        {cases.map(p=><option key={p.id} value={p.id}>Native path {view.nativeIndices.get(p.id!)} (zero-based): {view.findings.some(f=>f.timingPathId===p.id) ? 'geometric overlap' : 'no observed bbox overlap'}; slack {p.slack}</option>)}
+      </select>
+      <p>Selection sends no investigation request. Request the authenticated preview below for its actual outcome and confidence. Geometric association does not establish causation.</p>
+    </section>}
+    {selectedPaths.map(p=><section key={p.id} data-testid="selected-path-evidence" className="space-y-1 rounded border border-white/20 p-3">
+      <h3>Selected path: {p.id}</h3><p>{p.startpoint} → {p.endpoint}; slack {p.slack}; {p.group}; {p.pathType}</p>
+      <p>{p.reportSource}: lines {p.provenance?.sourceLineStart}–{p.provenance?.sourceLineEnd}; slack line {p.provenance?.slackSourceLine}.</p>
+      <p>Spatial relationship: {view.findings.find(f=>f.timingPathId===p.id)?.relationship || 'No verified hotspot association for this path.'}</p>
+      <p>delay_breakdown_status: {DELAY_BREAKDOWN.delay_breakdown_status}. {DELAY_BREAKDOWN.reason}</p>
+      <p data-testid="placement-sequence">Placement sequence: {sequence?.state}; {sequence?.segments.reduce((n,s)=>n+s.length,0)} reported instance visits; unresolved: {sequence?.missing.join(', ') || 'none among instance pins'}. Dashed lines illustrate reported pin order, including clock pins. They are not routed wires, active arcs, routing layers or distances. Ports have no inferred placement; gaps are not connected.</p>
+    </section>)}
     <div data-testid="capture-overlaps">
       <h3 className="font-semibold">Geometric hotspot overlap ({view.findings.length})</h3>
       <p>Geometric co-location only; timing causality and routing detour are unproved. No repair or native execution is requested.</p>
@@ -57,7 +75,8 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
     <div className="h-[520px]"><TimingPathExplorer paths={view.paths} selectedPathId={selected} onSelectPath={selectPath} filter="" /></div>
     {selection && <HistoricalInvestigationPreview key={JSON.stringify([selection,view.complete])} selection={selection} available={view.complete} nativeIndex={view.nativeIndices.get(selection.timingPathId)} />}
     <h3 className="font-semibold">Source-backed placement and congestion (microns)</h3>
-    <div><PhysicalExplorer coordinates={view.coordinates} selectedPathId={selected} selectedHotspotIds={hotspots}
+    <p data-testid="physical-coverage">Rendered placement subset: {view.coordinates.filter(c=>c.type==='PLACEMENT').length} timing-related instances of {view.placedInstances} placed DEF instances, plus {view.hotspots.length} congestion markers. Die/core boundaries unavailable in the saved representation; padded viewport extents are not physical boundaries. Marker boxes retain native report geometry and source lines; no routing cause is inferred.</p>
+    <div><PhysicalExplorer coordinates={view.coordinates} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
       onSelectHotspot={id => { setHotspots([id]); setSelected(view.findings.find(f => f.hotspotIds.includes(id))?.timingPathId || null); }} onAction={() => {}} readOnly /></div>
     <details><summary>Resolved instance identities and source lines ({resolved.length})</summary>
       <p>{view.resolutions.filter(r => r.state === 'EXACT').length} exact; {view.resolutions.filter(r => r.state === 'NORMALIZED').length} normalized; {view.resolutions.filter(r => r.state === 'UNRESOLVED' || r.state === 'AMBIGUOUS').length} unresolved or ambiguous.</p>

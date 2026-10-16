@@ -36,6 +36,7 @@ export function importedSpatialEvidence(reports: ParsedReport[]) {
   }
   const coordinates: HotspotCoordinate[] = [];
   const findings: TimingSpatialCorrelationFinding[] = [];
+  let comparisonPathId: string | null = null;
   const resolutions = [] as ReturnType<ReturnType<typeof createPhysicalIdentityResolver>>[];
   if (placement?.kind === 'placement' && placement.evidence.state === 'observed') {
     const evidence = placement.evidence;
@@ -50,6 +51,9 @@ export function importedSpatialEvidence(reports: ParsedReport[]) {
     if (congestion?.kind === 'congestion' && congestion.evidence.state === 'observed') {
       for (const finding of correlateTimingPlacementCongestionBatch(paths.map(path => ({ path, context: capture.sourceContext })), evidence, congestion.evidence)) {
         if (finding.state === 'SUPPORTED') findings.push(finding);
+        else if (!comparisonPathId && finding.state === 'INSUFFICIENT_EVIDENCE'
+          && finding.identityResolutions?.length && finding.identityResolutions.every(r => r.placementSource)
+          && finding.reasons.includes('Observed timing-path placements do not fall inside an observed congestion hotspot bbox.')) comparisonPathId = finding.timingPathId;
       }
     }
   }
@@ -58,7 +62,7 @@ export function importedSpatialEvidence(reports: ParsedReport[]) {
       source: 'REAL_COORDINATE', description: `${hotspot.provenance.fileName} line ${hotspot.provenance.line}: ${hotspot.provenance.excerpt}`,
       relatedNodes: findings.filter(f => f.hotspotIds.includes(hotspot.id)).flatMap(f => f.timingPathId ? [f.timingPathId] : []) });
   }
-  return { capture, paths, nativeIndices, resolutions, findings, coordinates,
+  return { capture, paths, nativeIndices, resolutions, findings, coordinates, comparisonPathId,
     placedInstances: placement?.kind === 'placement' ? placement.evidence.placements.length : 0,
     hotspots: congestion?.kind === 'congestion' ? congestion.evidence.hotspots : [],
     complete: !!paths.length && placement?.kind === 'placement' && congestion?.kind === 'congestion' };
