@@ -1,7 +1,7 @@
 import type { HotspotCoordinate, ParsedReport, TimingPath, TimingSpatialCorrelationFinding } from '../types';
 import { contextForAssertion, contextForReport, contextsComparable } from './contextPolicy';
 import { createPhysicalIdentityResolver } from './physicalIdentity';
-import { correlateTimingPlacementCongestion, timingPathInstanceNames } from './spatialEvidence';
+import { correlateTimingPlacementCongestionBatch, timingPathInstanceNames } from './spatialEvidence';
 
 /** Read-only projection of server-ingested evidence. This creates no execution
  * authority and never fills missing source fields with synthetic facts. */
@@ -48,8 +48,7 @@ export function importedSpatialEvidence(reports: ParsedReport[]) {
         description: `${name}: ${physical.provenance.fileName} line ${physical.provenance.line}; DEF DBU/${physical.unitsPerMicron} = microns` });
     }
     if (congestion?.kind === 'congestion' && congestion.evidence.state === 'observed') {
-      for (const path of paths) {
-        const finding = correlateTimingPlacementCongestion({ path, context: capture.sourceContext }, evidence, congestion.evidence);
+      for (const finding of correlateTimingPlacementCongestionBatch(paths.map(path => ({ path, context: capture.sourceContext })), evidence, congestion.evidence)) {
         if (finding.state === 'SUPPORTED') findings.push(finding);
       }
     }

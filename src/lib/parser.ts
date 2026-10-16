@@ -952,18 +952,6 @@ export function parseTimingReport(content: string, logs: string[], fileName: str
           depth = calculatedDepth;
         }
 
-        let cellDelaySum = 0;
-        let netDelaySum = 0;
-        if (pathElements.length > 0) {
-          for (const el of pathElements) {
-            if (el.type && el.type.length > 0) {
-              cellDelaySum += el.incr;
-            } else {
-              netDelaySum += el.incr;
-            }
-          }
-        }
-
         let maxTrans = 0, maxCap = 0, maxFanout = 0;
         let hasTrans = false, hasCap = false, hasFanout = false;
         for (const el of pathElements) {
@@ -997,8 +985,12 @@ export function parseTimingReport(content: string, logs: string[], fileName: str
           depth: depth,
           status: Number.isFinite(slackVal) ? (slackVal < 0 ? "VIOLATED" : "MET") : "UNKNOWN",
           action: Number.isFinite(slackVal) && slackVal < 0 ? "FIX" : "REVIEW",
-          cellDelay: pathElements.length > 0 ? cellDelaySum : undefined,
-          netDelay: pathElements.length > 0 ? netDelaySum : undefined,
+          // UNAVAILABLE: a library-cell label identifies a pin's cell type,
+          // not the active timing arc. A blank type is not a net-delay proof.
+          // Arrival-side rows also include launch-clock traversal; summing
+          // them cannot establish a data-only cell/net denominator.
+          cellDelay: undefined,
+          netDelay: undefined,
           transition: hasTrans ? maxTrans : undefined,
           capacitance: hasCap ? maxCap : undefined,
           fanout: hasFanout ? maxFanout : undefined,

@@ -181,6 +181,24 @@ export function timingPathInstanceNames(path: TimingPath): string[] {
 const pointInBox = (point: readonly [number, number], bbox: readonly [number, number, number, number]): boolean =>
   point[0] >= bbox[0] && point[0] <= bbox[2] && point[1] >= bbox[1] && point[1] <= bbox[3];
 
+function placementIndex(placement: DefPlacementEvidence) {
+  return {
+    byInstance: new Map(placement.placements.map(item => [item.instanceName, item])),
+    resolve: createPhysicalIdentityResolver([...placement.placements.map(item => item.instanceName), ...(placement.unplacedInstanceNames ?? [])]),
+  };
+}
+
+/** One synchronous projection, with a private index scoped to these inputs.
+ * Every path still passes the complete context and evidence checks below.
+ * No index or result survives the call or can be supplied by a caller. */
+export function correlateTimingPlacementCongestionBatch(
+  timings: readonly TimingSpatialEvidence[], placement: DefPlacementEvidence, congestion: CongestionHotspotEvidence,
+): TimingSpatialCorrelationFinding[] {
+  let index: ReturnType<typeof placementIndex> | undefined;
+  const getIndex = () => index ??= placementIndex(placement);
+  return timings.map(timing => correlateWithPlacementIndex(timing, placement, congestion, getIndex));
+}
+
 /**
  * Geometric co-location only. A supported result says neither that congestion
  * caused timing degradation nor that an ECO will repair either condition.
@@ -189,6 +207,13 @@ export function correlateTimingPlacementCongestion(
   timing: TimingSpatialEvidence,
   placement: DefPlacementEvidence,
   congestion: CongestionHotspotEvidence,
+): TimingSpatialCorrelationFinding {
+  return correlateWithPlacementIndex(timing, placement, congestion, () => placementIndex(placement));
+}
+
+function correlateWithPlacementIndex(
+  timing: TimingSpatialEvidence, placement: DefPlacementEvidence, congestion: CongestionHotspotEvidence,
+  getIndex: () => ReturnType<typeof placementIndex>,
 ): TimingSpatialCorrelationFinding {
   const timingContext = contextForAssertion(timing.context);
   const timingPathId = timing.path.id || null;
@@ -205,8 +230,7 @@ export function correlateTimingPlacementCongestion(
   if (!instances.length) reasons.push('Timing path contains no supported in-path instance names.');
   if (reasons.length) return { state: 'INSUFFICIENT_EVIDENCE', relationship: null, timingPathId, matchingInstances: [], hotspotIds: [], reasons };
 
-  const placementByInstance = new Map(placement.placements.map(item => [item.instanceName, item]));
-  const resolve = createPhysicalIdentityResolver([...placement.placements.map(item => item.instanceName), ...(placement.unplacedInstanceNames ?? [])]);
+  const { byInstance: placementByInstance, resolve } = getIndex();
   const identityResolutions = instances.map(staName => {
     const resolution = resolve(staName);
     return { ...resolution,
