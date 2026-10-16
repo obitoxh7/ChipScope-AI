@@ -1,0 +1,13 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{createRequire,isBuiltin}=require('node:module');
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex'),root=path.resolve(__dirname,'../..');
+(async()=>{
+  const releases=path.join(root,'release/offline-local-20261013');fs.mkdirSync(releases,{recursive:true});let index=1;while(fs.existsSync(path.join(releases,'build-'+index)))index++;const output=path.join(releases,'build-'+index);fs.mkdirSync(output);
+  const {build:viteBuild}=await import('vite');await viteBuild({root,mode:'offline-local',envFile:false,build:{outDir:path.join(output,'web'),emptyOutDir:false}});
+  const esbuild=require('esbuild'),imports=new Set();
+  for(const [entry,file]of [['server.ts','server.cjs'],['packaging/offline-local/preflight.ts','preflight.cjs']]){const result=await esbuild.build({absWorkingDir:root,entryPoints:[entry],outfile:path.join(output,file),bundle:true,platform:'node',format:'cjs',packages:'external',minify:true,sourcemap:false,metafile:true});for(const item of Object.values(result.metafile.outputs))for(const imp of item.imports)if(imp.external&&!isBuiltin(imp.path))imports.add(imp.path);}
+  for(const file of ['launch.cjs','Launch.ps1','offline-guard.cjs','README.md'])fs.copyFileSync(path.join(__dirname,file),path.join(output,file),fs.constants.COPYFILE_EXCL);
+  const requireHere=createRequire(path.join(output,'server.cjs')),externalModules=[...imports].sort().map(name=>{const entry=requireHere.resolve(name);return {name,sha256:hash(fs.readFileSync(entry))};});
+  const files=[];function visit(dir){for(const name of fs.readdirSync(dir)){const file=path.join(dir,name),s=fs.lstatSync(file);if(s.isSymbolicLink())throw Error('Build link refused');if(s.isDirectory())visit(file);else{const b=fs.readFileSync(file);files.push({path:path.relative(output,file).split(path.sep).join('/'),size:b.length,sha256:hash(b)});}}}visit(output);
+  const manifest={schemaVersion:1,profile:'compiled-offline-local-node',nodeMajor:Number(process.versions.node.split('.')[0]),nodeVersionBuilt:process.version,packageLockSha256:hash(fs.readFileSync(path.join(root,'package-lock.json'))),externalModules,files,privateDataIncluded:false,nodeModulesIncluded:false,sourceEntrySha256:hash(fs.readFileSync(path.join(root,'server.ts')))};
+  fs.writeFileSync(path.join(output,'release-manifest.json'),JSON.stringify(manifest,null,2),{flag:'wx'});console.log('OFFLINE_PACKAGE '+path.relative(root,output).split(path.sep).join('/'));
+})().catch(error=>{console.error('Offline package build failed: '+error.message);process.exitCode=1;});

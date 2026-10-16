@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // catch-all deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(data) { return isSignedIn() && data.ownerId == request.auth.uid; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Entity Validations
+    function isValidProjectCreate(p) {
+      return p.name is string && p.name.size() > 0 && p.name.size() <= 256 &&
+             p.ownerId == request.auth.uid &&
+             p.createdAt == request.time;
+    }
+
+    function isValidProjectUpdate(p) {
+      return p.name is string && p.name.size() > 0 && p.name.size() <= 256 &&
+             p.ownerId == request.auth.uid;
+    }
+
+    function isValidSessionCreate(s) {
+      return s.projectId is string && s.projectId.size() <= 128 &&
+             s.title is string && s.title.size() > 0 && s.title.size() <= 256 &&
+             s.ownerId == request.auth.uid &&
+             s.createdAt == request.time;
+    }
+
+    function isValidSessionUpdate(s) {
+      return s.projectId is string && s.projectId.size() <= 128 &&
+             s.title is string && s.title.size() > 0 && s.title.size() <= 256 &&
+             s.ownerId == request.auth.uid;
+    }
+
+    function isValidReportCreate(r) {
+      return r.sessionId is string && r.sessionId.size() <= 128 &&
+             r.fileName is string && r.fileName.size() <= 256 &&
+             r.content is string && r.content.size() <= 1048576 &&
+             r.metrics is map &&
+             r.type is string &&
+             r.ownerId == request.auth.uid &&
+             r.createdAt == request.time;
+    }
+
+    function isValidHistoryCreate(h) {
+      return h.sessionId is string && h.sessionId.size() <= 128 &&
+             h.role is string &&
+             h.parts is list && h.parts.size() <= 100 &&
+             h.ownerId == request.auth.uid &&
+             h.createdAt == request.time;
+    }
+
+    // Collection Matches
+    match /projects/{projectId} {
+      allow get: if isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidProjectCreate(incoming()) && isValidId(projectId) && incoming().keys().hasAll(['name', 'createdAt', 'ownerId']) && incoming().keys().size() == 3;
+      allow update: if isOwner(existing()) && isValidProjectUpdate(incoming()) && 
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().ownerId == existing().ownerId &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name']);
+      allow delete: if isOwner(existing());
+
+      match /sessions/{sessionId} {
+        allow get: if isOwner(existing());
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+        allow create: if isSignedIn() && isValidSessionCreate(incoming()) && isValidId(sessionId) &&
+                      isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data) &&
+                      incoming().projectId == projectId &&
+                      incoming().keys().hasAll(['projectId', 'title', 'createdAt', 'ownerId']) && incoming().keys().size() == 4;
+        allow update: if isOwner(existing()) && isValidSessionUpdate(incoming()) && 
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().ownerId == existing().ownerId &&
+                      incoming().projectId == existing().projectId &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['title']);
+        allow delete: if isOwner(existing());
+
+        match /reports/{reportId} {
+          allow get: if isOwner(existing());
+          allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+          allow create: if isSignedIn() && isValidReportCreate(incoming()) && isValidId(reportId) &&
+                        isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data) &&
+                        incoming().sessionId == sessionId &&
+                        incoming().keys().hasAll(['sessionId', 'fileName', 'content', 'metrics', 'type', 'createdAt', 'ownerId']) && incoming().keys().size() == 7;
+          allow delete: if isOwner(existing());
+        }
+
+        match /history/{historyId} {
+          allow get: if isOwner(existing());
+          allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+          allow create: if isSignedIn() && isValidHistoryCreate(incoming()) && isValidId(historyId) &&
+                        isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data) &&
+                        incoming().sessionId == sessionId &&
+                        incoming().keys().hasAll(['sessionId', 'role', 'parts', 'createdAt', 'ownerId']) && incoming().keys().size() == 5;
+          allow delete: if isOwner(existing());
+        }
+      }
+    }
+  }
+}

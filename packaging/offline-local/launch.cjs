@@ -1,0 +1,31 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn,spawnSync}=require('node:child_process'),{createRequire,Module}=require('node:module');
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+function readRegular(file,bound){for(let dir=path.dirname(file);;dir=path.dirname(dir)){const s=fs.lstatSync(dir);if(!s.isDirectory()||s.isSymbolicLink())throw Error('Unsafe release ancestor');if(path.dirname(dir)===dir)break;}const s=fs.lstatSync(file);if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>bound)throw Error('Unsafe release file');return fs.readFileSync(file);}
+function argumentsFor(argv){const options={};for(let i=0;i<argv.length;i+=2){const key=argv[i];if(!['--install-root','--profile-base','--port'].includes(key)||key in options||!argv[i+1])throw Error('Invalid launch arguments');options[key]=argv[i+1];}return options;}
+function prepare(argv=process.argv.slice(2),packageRoot=__dirname){
+  const options=argumentsFor(argv),installRoot=path.resolve(options['--install-root']||path.join(packageRoot,'../../..')),profile=path.resolve(options['--profile-base']||process.env.LOCALAPPDATA||''),port=Number(options['--port']||3000);
+  if(!Number.isInteger(port)||port<1||port>65535||!options['--profile-base']&&!process.env.LOCALAPPDATA)throw Error('Invalid local launch profile');
+  for(const dir of [packageRoot,installRoot,profile]){const s=fs.lstatSync(dir);if(!s.isDirectory()||s.isSymbolicLink())throw Error('Unsafe launch directory');}
+  const manifest=JSON.parse(readRegular(path.join(packageRoot,'release-manifest.json'),1024*1024));
+  if(manifest.schemaVersion!==1||manifest.profile!=='compiled-offline-local-node'||!Array.isArray(manifest.files)||manifest.files.length>200||!Array.isArray(manifest.externalModules)||manifest.externalModules.length>100)throw Error('Invalid release manifest');
+  if(Number(process.versions.node.split('.')[0])!==manifest.nodeMajor)throw Error('Recorded Node major version required');
+  if(hash(readRegular(path.join(installRoot,'package-lock.json'),4*1024*1024))!==manifest.packageLockSha256)throw Error('Installed dependency lock differs from this release');
+  const seen=new Set();for(const ref of manifest.files){if(typeof ref.path!=='string'||!ref.path||path.isAbsolute(ref.path)||ref.path.includes('\\')||ref.path.startsWith('/')||ref.path.split('/').some(p=>!p||p==='.'||p==='..')||seen.has(ref.path)||!Number.isSafeInteger(ref.size)||ref.size<0||ref.size>16*1024*1024||!/^[a-f0-9]{64}$/.test(ref.sha256))throw Error('Invalid package file binding');seen.add(ref.path);const b=readRegular(path.join(packageRoot,ref.path),ref.size);if(b.length!==ref.size||hash(b)!==ref.sha256)throw Error('Package file integrity mismatch');}
+  for(const required of ['server.cjs','preflight.cjs','offline-guard.cjs','launch.cjs','web/index.html'])if(!seen.has(required))throw Error('Missing release role');
+  process.env.NODE_PATH=path.join(installRoot,'node_modules');Module._initPaths();
+  const requireHere=createRequire(path.join(packageRoot,'server.cjs'));
+  for(const dep of manifest.externalModules){const resolved=requireHere.resolve(dep.name),relative=path.relative(path.join(installRoot,'node_modules'),resolved);if(relative.startsWith('..')||path.isAbsolute(relative)||hash(readRegular(resolved,16*1024*1024))!==dep.sha256)throw Error('Runtime dependency differs from the verified installation');}
+  const env={};for(const key of ['SystemRoot','WINDIR','PATH','Path','TEMP','TMP','COMSPEC','APPDATA','USERPROFILE'])if(process.env[key])env[key]=process.env[key];
+  Object.assign(env,{AUTH_MODE:'local',HOST:'127.0.0.1',PORT:String(port),APP_URL:'http://127.0.0.1:'+port,NODE_ENV:'development',ENABLE_EXTERNAL_AI:'false',CHIPSCOPE_LOCAL_RELEASE:'true',LOCALAPPDATA:profile,NODE_PATH:path.join(installRoot,'node_modules'),NODE_OPTIONS:'--require '+JSON.stringify(path.join(packageRoot,'offline-guard.cjs')),npm_config_offline:'true',npm_config_update_notifier:'false',NO_UPDATE_NOTIFIER:'1'});
+  return {packageRoot,installRoot,profile,port,env};
+}
+function launch(argv){const prepared=prepare(argv);const preflight=spawnSync(process.execPath,[path.join(prepared.packageRoot,'preflight.cjs')],{cwd:prepared.installRoot,env:prepared.env,shell:false,windowsHide:true,encoding:'utf8',timeout:30000,maxBuffer:8192});if(preflight.status!==0)throw Error('Registered-input/private-store preflight refused; no server launched');const proof=JSON.parse(preflight.stdout.trim());if(proof.ready!==true||proof.verifiedInputs!==true)throw Error('Preflight result missing');console.log(JSON.stringify({preflight:proof,origin:'http://127.0.0.1:'+prepared.port}));
+  // Only the launcher consumes control input. Managed output pipes also avoid
+  // the reproduced Windows inherited-handle startup stall in packaged launches.
+  const child=spawn(process.execPath,[path.join(prepared.packageRoot,'server.cjs')],{cwd:prepared.installRoot,env:prepared.env,shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});let stopping=false;
+  child.stdout.pipe(process.stdout);child.stderr.pipe(process.stderr);
+  const stop=()=>{if(stopping)return;stopping=true;if(child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');};process.on('SIGINT',stop);process.on('SIGTERM',stop);
+  let control='';process.stdin.on('data',chunk=>{control+=chunk.toString('utf8');if(control.length>32){control='';console.error('Only STOP is accepted by this launcher');return;}const end=control.indexOf('\n');if(end>=0){const line=control.slice(0,end).replace(/\r$/,'');control=control.slice(end+1);if(line==='STOP')stop();else console.error('Only STOP is accepted by this launcher');}});
+  console.log(JSON.stringify({ownedServerStarted:true,pid:child.pid}));child.once('error',()=>{console.error('Owned release server failed to start');process.stdin.pause();process.exitCode=1;});child.once('exit',(code,signal)=>{process.stdin.pause();console.log(JSON.stringify({ownedServerClosed:true,code,signal}));process.exitCode=stopping?0:code??1;});return child;
+}
+module.exports={prepare,argumentsFor,launch};if(require.main===module){try{launch(process.argv.slice(2));}catch{console.error('Offline release launch refused. Check package integrity, installed dependencies, existing registered inputs and private profile. No secrets or data were replaced.');process.exitCode=1;}}

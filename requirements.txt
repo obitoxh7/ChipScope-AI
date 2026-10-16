@@ -1,0 +1,10 @@
+# Requirements for ChipScope Desktop App (Python)
+customtkinter==5.2.2
+google-generativeai==0.8.3
+pillow==10.3.0
+fastapi==0.110.0
+uvicorn==0.27.1
+python-multipart==0.0.9
+python-dotenv==1.0.1
+pydantic==2.6.3
+aiofiles==23.2.1
