@@ -66,6 +66,7 @@ import { AIReportAnalysisPanel, resetAICache } from "./components/AIReportAnalys
 import { dashboardMetric } from "./lib/dashboardPresentation";
 import { ProviderDiagnostics } from "./components/ProviderDiagnostics";
 import { EngineeringMemory } from "./components/EngineeringMemory";
+import { InvestigationMemory } from "./components/InvestigationMemory";
 import { AIClosureStrategy } from "./components/AIClosureStrategy";
 import { PhysicalExplorer } from "./components/PhysicalExplorer";
 import { TimingGraphExplorer } from "./components/TimingGraphExplorer";
@@ -4725,7 +4726,7 @@ ${explanationText ? `\n**Parser Engine Analysis Details:**\n${explanationText}` 
           ) : activeView === "diagnostics" ? (
             <ProviderDiagnostics />
           ) : activeView === "memory" ? (
-            <EngineeringMemory />
+            <InvestigationMemory />
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-20 text-center opacity-40">
               <div className="w-24 h-24 bg-cyan-500/5 border border-cyan-500/10 rounded-3xl flex items-center justify-center mb-8 rotate-3 group hover:rotate-0 transition-transform">

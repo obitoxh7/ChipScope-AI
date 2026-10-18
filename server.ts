@@ -17,6 +17,8 @@ import { Phase4Authorization } from './server/phase4Authorization';
 import { LocalPhase4EvidenceResolver, LOCAL_PHASE4_REGISTRATION } from './server/phase4Evidence';
 import { RegisteredReportCapture } from './server/registeredReportCapture';
 import { installReportRoutes } from './server/reportRoutes';
+import { InvestigationMemoryService, installInvestigationRoutes } from './server/investigationMemory';
+import { InvestigationStore, localInvestigationStoreRoot } from './server/investigationStore';
 import { Phase5HypothesisEvidence } from './server/phase5Evidence';
 import { PHASE4_OPERATION } from './server/phase4Target';
 import { localReleaseEnabled, localReleaseWebRoot, LOCAL_RELEASE_CSP } from './server/localRelease';
@@ -48,6 +50,9 @@ const phase4 = securityConfig.mode === 'local' ? new Phase4Authorization(new Loc
 const validatedActions = new ValidatedActionService(new EdaBroker(new Map([['openroad', new OpenRoadDockerAdapter(phase4)]]), undefined, phase4), phase4);
 
 installReportRoutes(app, reportIngestion, securityConfig.mode === 'local' ? new Phase5HypothesisEvidence() : undefined);
+let investigationStore:InvestigationStore|undefined;
+installInvestigationRoutes(app,securityConfig.mode==='local'?new InvestigationMemoryService(reportIngestion,new Phase5HypothesisEvidence(),
+  ()=>investigationStore??=new InvestigationStore(localInvestigationStoreRoot())):undefined);
 
 app.get('/api/actions/targets', (req: Request, res: Response) => {
   try { return res.json(validatedActions.targetedEvidence(res.locals.uid)); }

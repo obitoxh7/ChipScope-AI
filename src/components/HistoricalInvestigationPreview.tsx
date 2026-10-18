@@ -12,6 +12,7 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
   const [result,setResult]=useState<SavedInvestigationResult|null>(null);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(false);
+  const [saving,setSaving]=useState(false),[saved,setSaved]=useState('');
   const request=useRef<AbortController|null>(null);
   useEffect(()=>()=>{request.current?.abort();},[]);
   const load=async()=>{
@@ -31,6 +32,14 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
     } finally {clearTimeout(timeout);if(request.current===controller)request.current=null;if(!controller.signal.aborted || controller.signal.reason==='deadline')setLoading(false);}
   };
   const plan=result?.preview;
+  const save=async()=>{
+    if(saving || !result || result.status!=='RESOLVED')return;
+    setSaving(true);setSaved('');setError('');
+    try{const r=await apiFetch('/api/investigations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selection)}),body=await r.json();
+      if(!r.ok || !body.record?.id || Object.entries(selection).some(([k,v])=>body.record.selection?.[k]!==v))throw Error('Investigation save failed; no successful persistence was confirmed.');
+      setSaved(`${body.duplicate?'Existing':'Saved'} historical investigation: ${body.record.id}`);
+    }catch(e){setError(e instanceof Error?e.message:'Investigation save failed.');}finally{setSaving(false);}
+  };
   const download=()=>{
     if(!result || !report || loading)return;
     try {
@@ -49,6 +58,8 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
       {loading?'Loading historical preview…':'Request investigation preview'}
     </button>
     {result?.status==='RESOLVED' && report && <button data-testid="download-evidence-markdown" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={loading} onClick={download}>Download evidence Markdown</button>}
+    {result?.status==='RESOLVED' && <button data-testid="save-investigation" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={loading||saving} onClick={()=>void save()}>{saving?'Saving investigation…':'Save investigation to Engineering Memory'}</button>}
+    {saved&&<p role="status" data-testid="investigation-saved">{saved}</p>}
     {!available && <p role="status">Unsupported: load the complete matching saved timing, placement and congestion capture first.</p>}
     {loading && <p role="status">Validating the saved capture and selected source path…</p>}
     {error && <p role="alert" data-testid="preview-error">{error}</p>}
