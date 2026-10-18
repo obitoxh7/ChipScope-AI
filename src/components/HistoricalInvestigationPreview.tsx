@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/apiClient';
 import { readSavedInvestigationResponse } from '../lib/savedInvestigationResponse';
 import type { SavedInvestigationResult, SavedInvestigationSelection } from '../lib/engineering/investigation';
+import type { ParsedReport } from '../types';
+import { evidenceMarkdown } from '../lib/evidenceMarkdown';
 
 /** Mounted with a capture/path key by the existing capture selection owner. */
-export function HistoricalInvestigationPreview({selection, available, nativeIndex}: {
-  selection: SavedInvestigationSelection; available: boolean; nativeIndex?: number;
+export function HistoricalInvestigationPreview({selection, available, nativeIndex, report}: {
+  selection: SavedInvestigationSelection; available: boolean; nativeIndex?: number; report?: ParsedReport;
 }) {
   const [result,setResult]=useState<SavedInvestigationResult|null>(null);
   const [error,setError]=useState('');
@@ -29,6 +31,15 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
     } finally {clearTimeout(timeout);if(request.current===controller)request.current=null;if(!controller.signal.aborted || controller.signal.reason==='deadline')setLoading(false);}
   };
   const plan=result?.preview;
+  const download=()=>{
+    if(!result || !report || loading)return;
+    try {
+      const text=evidenceMarkdown({selection,result,report,exportedAt:new Date().toISOString()});
+      const url=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));
+      const link=document.createElement('a');link.href=url;link.download='chipscope-evidence.md';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){setError(e instanceof Error?e.message:'Evidence export failed.');}
+  };
   return <section aria-label="Historical investigation preview" data-testid="historical-preview" className="min-w-0 space-y-3 rounded border border-cyan-500/30 p-3 [overflow-wrap:anywhere]">
     <h3 className="font-semibold">Historical investigation preview</h3>
     <p>Selected capture: {selection.captureId} · {nativeIndex===undefined?'Selected source path':`native path ${nativeIndex} (zero-based)`}</p>
@@ -37,6 +48,7 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
     <button data-testid="request-investigation-preview" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={!available || loading} onClick={()=>void load()}>
       {loading?'Loading historical preview…':'Request investigation preview'}
     </button>
+    {result?.status==='RESOLVED' && report && <button data-testid="download-evidence-markdown" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={loading} onClick={download}>Download evidence Markdown</button>}
     {!available && <p role="status">Unsupported: load the complete matching saved timing, placement and congestion capture first.</p>}
     {loading && <p role="status">Validating the saved capture and selected source path…</p>}
     {error && <p role="alert" data-testid="preview-error">{error}</p>}

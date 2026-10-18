@@ -73,7 +73,7 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
       })}
     </div>
     <div className="h-[520px]"><TimingPathExplorer paths={view.paths} selectedPathId={selected} onSelectPath={selectPath} filter="" /></div>
-    {selection && <HistoricalInvestigationPreview key={JSON.stringify([selection,view.complete])} selection={selection} available={view.complete} nativeIndex={view.nativeIndices.get(selection.timingPathId)} />}
+    {selection && <HistoricalInvestigationPreview key={JSON.stringify([selection,view.complete])} selection={selection} available={view.complete} nativeIndex={view.nativeIndices.get(selection.timingPathId)} report={selectedReports[0]} />}
     <h3 className="font-semibold">Source-backed placement and congestion (microns)</h3>
     <p data-testid="physical-coverage">Rendered placement subset: {view.coordinates.filter(c=>c.type==='PLACEMENT').length} timing-related instances of {view.placedInstances} placed DEF instances, plus {view.hotspots.length} congestion markers. Die/core boundaries unavailable in the saved representation; padded viewport extents are not physical boundaries. Marker boxes retain native report geometry and source lines; no routing cause is inferred.</p>
     <div><PhysicalExplorer coordinates={view.coordinates} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
