@@ -26,6 +26,7 @@ export interface PhysicalExplorerProps {
   readOnly?: boolean;
   pathSequence?: PlacementSequence;
   dieGeometry?:DefDieGeometry;
+  originCloud?:boolean;
   coordinates: HotspotCoordinate[];
   onAction: (prompt: string) => void;
   selectedHotspotIds?: string[];
@@ -65,6 +66,7 @@ export function PhysicalExplorer({
   readOnly = false,
   pathSequence,
   dieGeometry,
+  originCloud=false,
 }: PhysicalExplorerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [localSelectedCoords, setLocalSelectedCoords] = useState<HotspotCoordinate[]>([]);
@@ -143,6 +145,8 @@ export function PhysicalExplorer({
     setLocalSelectedCoords(coords);
   };
 
+  const selectedIds=useMemo(()=>new Set(selectedCoords.map(c=>c.id)),[selectedCoords]);
+  const relatedIds=useMemo(()=>new Set(pathSequence?.segments.flatMap(s=>s.map(p=>p.id))||[]),[pathSequence]);
   const filtered = useMemo(() => {
     if (!hasCoords) return [];
     const lowerSearch = searchTerm.toLowerCase();
@@ -239,7 +243,7 @@ export function PhysicalExplorer({
   const isHotspotRelatedToPath = (c: HotspotCoordinate) => {
     if (!selectedPathId) return false;
     return (
-      pathSequence?.segments.some(s => s.some(p => p.id === c.id)) ||
+      relatedIds.has(c.id) ||
       c.relatedNodes?.some(
         (rn) => rn === selectedPathId,
       ) || false
@@ -306,9 +310,16 @@ export function PhysicalExplorer({
     }
 
     // Virtualized Object Rendering
+    if(originCloud&&activeLayers.placement){
+      ctx.fillStyle='#3b82f6';ctx.globalAlpha=0.65;ctx.beginPath();const size=2/transform.scale;
+      for(const c of realCoordinates)if(c.type==='PLACEMENT'&&c.point&&c.point[0]>=viewportMinX&&c.point[0]<=viewportMaxX&&c.point[1]>=viewportMinY&&c.point[1]<=viewportMaxY)
+        ctx.rect(c.point[0]-size/2,c.point[1]-size/2,size,size);
+      ctx.fill();ctx.globalAlpha=1;
+    }
     for (const c of realCoordinates) {
       const category = LAYER_MAPPING[c.type] || "annotations";
       if (!activeLayers[category as keyof typeof activeLayers]) continue;
+      if(originCloud&&c.type==='PLACEMENT'&&c.point&&!selectedIds.has(c.id)&&hoveredCoordId!==c.id&&!isHotspotRelatedToPath(c))continue;
 
       let bMinX, bMinY, bMaxX, bMaxY;
 
@@ -331,7 +342,7 @@ export function PhysicalExplorer({
         continue;
       }
 
-      const isSel = selectedCoords.some((s) => s.id === c.id);
+      const isSel = selectedIds.has(c.id);
       const isHov = hoveredCoordId === c.id;
       const isRel = isHotspotRelatedToPath(c);
       const color = getHotspotColor(c);
@@ -437,7 +448,7 @@ export function PhysicalExplorer({
     ctx.fillRect(0, 0, 20, 20);
     ctx.restore();
 
-  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds,dieGeometry]);
+  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds,dieGeometry,originCloud,selectedIds,relatedIds]);
 
   // Minimap Rendering
   useEffect(() => {
@@ -724,6 +735,8 @@ export function PhysicalExplorer({
         <div className="flex-1 relative overflow-hidden" ref={containerRef}>
           <canvas
             ref={canvasRef}
+            data-object-count={realCoordinates.length}
+            data-render-mode={originCloud?'all-origins':'timing-related'}
             className={cn(
               "absolute inset-0 touch-none",
               isDragging ? "cursor-grabbing" : isSelecting ? "cursor-crosshair" : "cursor-default"
@@ -769,8 +782,9 @@ export function PhysicalExplorer({
             </div>
           </div>
           <div className="overflow-y-auto custom-scrollbar flex-1 bg-slate-950/20 max-h-[300px]">
-            {filtered.map((c, cIdx) => {
-              const isSel = selectedCoords.some((s) => s.id === c.id);
+            {originCloud&&<p className="p-2 text-xs">Showing {Math.min(filtered.length,100)} of {filtered.length} matching objects. Search covers all placement origins.</p>}
+            {(originCloud?filtered.slice(0,100):filtered).map((c, cIdx) => {
+              const isSel = selectedIds.has(c.id);
               const isRel = isHotspotRelatedToPath(c);
               return (
                 <button
