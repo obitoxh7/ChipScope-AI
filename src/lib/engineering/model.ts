@@ -66,13 +66,21 @@ export interface DesignTwin {
 }
 export interface GraphNode {
   id: string;
-  type: 'run' | 'report' | 'metric' | 'path' | 'cell' | 'net' | 'clock' | 'region' | 'layer' | 'violation' | 'action' | 'outcome';
+  type: 'run' | 'report' | 'metric' | 'path' | 'cell' | 'net' | 'clock' | 'region' | 'layer' | 'violation' | 'action' | 'outcome'
+    | 'capture' | 'stage' | 'occurrence' | 'instance' | 'placement' | 'hotspot';
   label: string;
   runId: string;
   kind: EvidenceKind;
   properties: Record<string, string | number | string[] | null>;
+  sources?: GraphSource[];
 }
-export interface GraphEdge { from: string; to: string; relation: string; kind: EvidenceKind }
+export interface GraphSource { reportId: string; fileName: string; artifactSha256: string; lineStart: number | null; lineEnd: number | null }
+export interface GraphEdge {
+  from: string; to: string; relation: string; kind: EvidenceKind;
+  sources?: GraphSource[];
+  derivation?: { method: string; version: number };
+  causation?: 'unverified';
+}
 export interface EvidenceGraph { nodes: GraphNode[]; edges: GraphEdge[] }
 export interface EvidenceDecision {
   id: string;
