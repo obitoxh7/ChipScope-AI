@@ -19,6 +19,7 @@ import { RegisteredReportCapture } from './server/registeredReportCapture';
 import { installReportRoutes } from './server/reportRoutes';
 import { InvestigationMemoryService, installInvestigationRoutes } from './server/investigationMemory';
 import { InvestigationStore, localInvestigationStoreRoot } from './server/investigationStore';
+import { installPhysicalSnapshotRoute } from './server/physicalSnapshot';
 import { Phase5HypothesisEvidence } from './server/phase5Evidence';
 import { PHASE4_OPERATION } from './server/phase4Target';
 import { localReleaseEnabled, localReleaseWebRoot, LOCAL_RELEASE_CSP } from './server/localRelease';
@@ -50,6 +51,7 @@ const phase4 = securityConfig.mode === 'local' ? new Phase4Authorization(new Loc
 const validatedActions = new ValidatedActionService(new EdaBroker(new Map([['openroad', new OpenRoadDockerAdapter(phase4)]]), undefined, phase4), phase4);
 
 installReportRoutes(app, reportIngestion, securityConfig.mode === 'local' ? new Phase5HypothesisEvidence() : undefined);
+installPhysicalSnapshotRoute(app,reportIngestion,securityConfig.mode==='local');
 let investigationStore:InvestigationStore|undefined;
 installInvestigationRoutes(app,securityConfig.mode==='local'?new InvestigationMemoryService(reportIngestion,new Phase5HypothesisEvidence(),
   ()=>investigationStore??=new InvestigationStore(localInvestigationStoreRoot())):undefined);

@@ -1,0 +1,48 @@
+import type { ParsedReport } from '../types';
+
+export const DEF_PHYSICAL_POLICY='DEF_PHYSICAL_SNAPSHOT_V1' as const;
+export interface DefDieGeometry {
+  state:'AVAILABLE'|'UNAVAILABLE'|'UNSUPPORTED'|'REJECTED';
+  dbuPerMicron:number|null;
+  unitsLine:number|null;
+  die:{bboxDbu:[number,number,number,number];bboxMicrons:[number,number,number,number];sourceLine:number}|null;
+  reasons:string[];
+}
+export interface DefPhysicalSnapshot {
+  schemaVersion:1;
+  policy:typeof DEF_PHYSICAL_POLICY;
+  binding:{captureId:string;manifestSha256:string;placementReportId:string;placementArtifactSha256:string;contextIdentity:string};
+  fileName:string;
+  geometry:DefDieGeometry;
+}
+
+/** Separate additive parser. Does not change existing saved report evidence.
+ * This version supports rectangular, single-line DIEAREA declarations only. */
+export function parseDefDieGeometry(text:string):DefDieGeometry {
+  const lines=text.split(/\r?\n/),units=lines.flatMap((s,i)=>/^\s*UNITS\s+DISTANCE\s+MICRONS\b/.test(s)?[{text:s,line:i+1}]:[]);
+  const result:DefDieGeometry={state:'UNAVAILABLE',dbuPerMicron:null,unitsLine:null,die:null,reasons:[]};
+  if(units.length!==1)return {...result,state:units.length?'REJECTED':'UNAVAILABLE',reasons:['Single DEF units declaration required.']};
+  const unit=units[0].text.match(/^\s*UNITS\s+DISTANCE\s+MICRONS\s+(\d+)\s*;\s*$/),dbu=unit?Number(unit[1]):NaN;
+  if(!Number.isSafeInteger(dbu)||dbu<=0||dbu>1e9)return {...result,state:'REJECTED',reasons:['Invalid DEF database units.']};
+  result.dbuPerMicron=dbu;result.unitsLine=units[0].line;
+  const declarations=lines.flatMap((s,i)=>/^\s*DIEAREA\b/.test(s)?[{text:s,line:i+1}]:[]);
+  if(!declarations.length)return {...result,reasons:['DIEAREA not reported.']};
+  if(declarations.length!==1)return {...result,state:'REJECTED',reasons:['Multiple DIEAREA declarations.']};
+  const match=declarations[0].text.match(/^\s*DIEAREA\s+\(\s*([-+]?\d+)\s+([-+]?\d+)\s*\)\s+\(\s*([-+]?\d+)\s+([-+]?\d+)\s*\)\s*;\s*$/);
+  if(!match)return {...result,state:'UNSUPPORTED',reasons:['DIEAREA is malformed or outside the supported single-line rectangular grammar.']};
+  const bbox=match.slice(1).map(Number) as [number,number,number,number];
+  if(!bbox.every(Number.isSafeInteger)||bbox[2]<=bbox[0]||bbox[3]<=bbox[1])return {...result,state:'REJECTED',reasons:['Invalid rectangular DIEAREA coordinates.']};
+  return {...result,state:'AVAILABLE',die:{bboxDbu:bbox,bboxMicrons:bbox.map(v=>v/dbu) as typeof bbox,sourceLine:declarations[0].line},reasons:[]};
+}
+
+/** The API's additive evidence must match the currently loaded saved report. */
+export function validatePhysicalSnapshot(snapshot:DefPhysicalSnapshot,reports:readonly ParsedReport[]):DefPhysicalSnapshot {
+  const placement=reports.find(r=>r.spatialEvidence?.kind==='placement'),capture=placement?.captureProvenance,b=snapshot?.binding,g=snapshot?.geometry;
+  if(!placement||!capture||snapshot.schemaVersion!==1||snapshot.policy!==DEF_PHYSICAL_POLICY||!b||!g
+    || b.captureId!==capture.captureId||b.manifestSha256!==capture.manifestSha256||b.placementReportId!==placement.id
+    || b.placementArtifactSha256!==placement.ingestionIdentity?.artifactChecksum||b.contextIdentity!==placement.ingestionIdentity?.contextIdentity
+    || snapshot.fileName!==placement.fileName||g.dbuPerMicron!==capture.units.defDbuPerMicron
+    || !['AVAILABLE','UNAVAILABLE','UNSUPPORTED','REJECTED'].includes(g.state)
+    || (g.state==='AVAILABLE'&&(!g.die||g.die.bboxDbu.length!==4||!g.die.bboxDbu.every(Number.isSafeInteger)||!Number.isSafeInteger(g.die.sourceLine)||g.die.sourceLine<1||g.die.bboxMicrons.some((v,i)=>!Number.isFinite(v)||v!==g.die!.bboxDbu[i]/g.dbuPerMicron!))))throw Error('Physical snapshot refused: source/context/geometry binding mismatch.');
+  return snapshot;
+}

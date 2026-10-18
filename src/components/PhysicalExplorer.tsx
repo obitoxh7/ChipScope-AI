@@ -20,10 +20,12 @@ import {
 } from "lucide-react";
 import { TclExecutionConsole } from "./TclExecutionConsole";
 import type { PlacementSequence } from '../lib/capturePresentation';
+import type { DefDieGeometry } from '../lib/defPhysicalSnapshot';
 
 export interface PhysicalExplorerProps {
   readOnly?: boolean;
   pathSequence?: PlacementSequence;
+  dieGeometry?:DefDieGeometry;
   coordinates: HotspotCoordinate[];
   onAction: (prompt: string) => void;
   selectedHotspotIds?: string[];
@@ -62,6 +64,7 @@ export function PhysicalExplorer({
   tclOutput,
   readOnly = false,
   pathSequence,
+  dieGeometry,
 }: PhysicalExplorerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [localSelectedCoords, setLocalSelectedCoords] = useState<HotspotCoordinate[]>([]);
@@ -77,7 +80,7 @@ export function PhysicalExplorer({
     const types = new Set(realCoordinates.map((c) => LAYER_MAPPING[c.type] || "annotations"));
     return {
       grid: true,
-      die: false,
+      die: dieGeometry?.state==='AVAILABLE' && !!dieGeometry.die,
       core: false,
       macros: types.has("macros"),
       placement: types.has("placement"),
@@ -90,7 +93,7 @@ export function PhysicalExplorer({
       clock: types.has("clock"),
       annotations: types.has("annotations"),
     };
-  }, [realCoordinates]);
+  }, [realCoordinates,dieGeometry]);
 
   const [activeLayers, setActiveLayers] = useState({
     grid: true,
@@ -176,6 +179,7 @@ export function PhysicalExplorer({
       }
     });
 
+    if(dieGeometry?.state==='AVAILABLE'&&dieGeometry.die){const b=dieGeometry.die.bboxMicrons;minX=Math.min(minX,b[0]);minY=Math.min(minY,b[1]);maxX=Math.max(maxX,b[2]);maxY=Math.max(maxY,b[3]);}
     if (minX === Infinity) {
       return { minX: 0, maxX: 1000, minY: 0, maxY: 1000, width: 1000, height: 1000 };
     }
@@ -191,7 +195,7 @@ export function PhysicalExplorer({
       width: Math.max(maxX - minX + padX * 2, 100),
       height: Math.max(maxY - minY + padY * 2, 100),
     };
-  }, [realCoordinates, hasCoords]);
+  }, [realCoordinates, hasCoords,dieGeometry]);
 
   const fitToBounds = useCallback(() => {
     if (!containerRef.current || !hasCoords) return;
@@ -297,6 +301,9 @@ export function PhysicalExplorer({
     }
 
     // bounds are padded view extents, never source-backed die/core geometry.
+    if(activeLayers.die && dieGeometry?.state==='AVAILABLE' && dieGeometry.die){
+      const b=dieGeometry.die.bboxMicrons;ctx.strokeStyle='#facc15';ctx.lineWidth=2/transform.scale;ctx.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);
+    }
 
     // Virtualized Object Rendering
     for (const c of realCoordinates) {
@@ -430,7 +437,7 @@ export function PhysicalExplorer({
     ctx.fillRect(0, 0, 20, 20);
     ctx.restore();
 
-  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds]);
+  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds,dieGeometry]);
 
   // Minimap Rendering
   useEffect(() => {

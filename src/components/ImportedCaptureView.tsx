@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ParsedReport } from '../types';
 import { importedSpatialEvidence } from '../lib/importedSpatialEvidence';
 import { TimingPathExplorer } from './TimingPathExplorer';
@@ -7,6 +7,8 @@ import { HistoricalInvestigationPreview } from './HistoricalInvestigationPreview
 import { comparisonPaths, placementSequence, DELAY_BREAKDOWN } from '../lib/capturePresentation';
 import { buildCaptureGraph } from '../lib/engineering/captureGraph';
 import { CaptureGraphExplorer } from './CaptureGraphExplorer';
+import { apiFetch } from '../lib/apiClient';
+import { validatePhysicalSnapshot, type DefPhysicalSnapshot } from '../lib/defPhysicalSnapshot';
 
 export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const result = useMemo(() => {
@@ -16,6 +18,16 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [hotspots, setHotspots] = useState<string[]>([]);
   const view = result.view;
+  const [physical,setPhysical]=useState<DefPhysicalSnapshot|null>(null),[physicalError,setPhysicalError]=useState(''),[physicalLoading,setPhysicalLoading]=useState(false);
+  const physicalRequest=useRef<AbortController|null>(null);
+  useEffect(()=>{physicalRequest.current?.abort();setPhysical(null);setPhysicalError('');setPhysicalLoading(false);return()=>physicalRequest.current?.abort();},[view]);
+  const loadPhysical=async()=>{
+    if(!view||physicalLoading)return;const controller=new AbortController();physicalRequest.current=controller;setPhysicalLoading(true);setPhysicalError('');
+    try{const query=new URLSearchParams({captureId:view.capture.captureId,manifestSha256:view.capture.manifestSha256});const response=await apiFetch('/api/reports/physical-snapshot?'+query,{signal:controller.signal});
+      if(!response.ok)throw Error('Verified physical snapshot unavailable.');const value=validatePhysicalSnapshot(await response.json(),reports);if(!controller.signal.aborted)setPhysical(value);
+    }catch(e){if(!controller.signal.aborted){setPhysical(null);setPhysicalError(e instanceof Error?e.message:'Physical snapshot unavailable.');}}
+    finally{if(!controller.signal.aborted)setPhysicalLoading(false);}
+  };
   const graph=useMemo(()=>{
     try{return {value:view?buildCaptureGraph(reports,view):null,error:''};}
     catch(e){return {value:null,error:e instanceof Error?e.message:'Graph unavailable.'};}
@@ -83,8 +95,16 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
     {graph.error && <p role="alert">{graph.error}</p>}
     {graph.value && <CaptureGraphExplorer graph={graph.value} selectedPathId={selected} />}
     <h3 className="font-semibold">Source-backed placement and congestion (microns)</h3>
-    <p data-testid="physical-coverage">Rendered placement subset: {view.coordinates.filter(c=>c.type==='PLACEMENT').length} timing-related instances of {view.placedInstances} placed DEF instances, plus {view.hotspots.length} congestion markers. Die/core boundaries unavailable in the saved representation; padded viewport extents are not physical boundaries. Marker boxes retain native report geometry and source lines; no routing cause is inferred.</p>
-    <div><PhysicalExplorer coordinates={view.coordinates} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
+    <section data-testid="physical-snapshot" className="space-y-2 rounded border border-white/20 p-3">
+      <h3>Bounded Physical-Design Evidence Snapshot</h3>
+      <button data-testid="load-physical-snapshot" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={physicalLoading||!view.complete} onClick={()=>void loadPhysical()}>{physicalLoading?'Loading verified geometry…':'Load verified DEF die geometry'}</button>
+      {physicalError&&<p role="alert">{physicalError}</p>}
+      <p>Die boundary: {physical?.geometry.state||'Unavailable until verified geometry is loaded'}. Core boundary: unavailable. Placement origins and padded viewing bounds are distinct from physical boundaries.</p>
+      {physical?.geometry.die&&<p data-testid="die-geometry">DEF DIEAREA: {physical.geometry.die.bboxDbu.join(', ')} DBU; {physical.geometry.die.bboxMicrons.join(', ')} microns. {physical.geometry.dbuPerMicron} DBU/µm; units line {physical.geometry.unitsLine}; DIEAREA line {physical.geometry.die.sourceLine}. {physical.fileName} · SHA-256 {physical.binding.placementArtifactSha256}.</p>}
+      {physical?.geometry.reasons.map(r=><p key={r}>{r}</p>)}
+    </section>
+    <p data-testid="physical-coverage">Rendered placement subset: {view.coordinates.filter(c=>c.type==='PLACEMENT').length} timing-related instances of {view.placedInstances} placed DEF instances, plus {view.hotspots.length} congestion markers. {physical?.geometry.state==='AVAILABLE'?'Die boundary supplied by the verified additive snapshot; core boundary unavailable.':'Die/core boundaries unavailable in the saved representation.'} Padded viewport extents are not physical boundaries. Marker boxes retain native report geometry and source lines; no routing cause is inferred.</p>
+    <div><PhysicalExplorer coordinates={view.coordinates} dieGeometry={physical?.geometry} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
       onSelectHotspot={id => { setHotspots([id]); setSelected(view.findings.find(f => f.hotspotIds.includes(id))?.timingPathId || null); }} onAction={() => {}} readOnly /></div>
     <details><summary>Resolved instance identities and source lines ({resolved.length})</summary>
       <p>{view.resolutions.filter(r => r.state === 'EXACT').length} exact; {view.resolutions.filter(r => r.state === 'NORMALIZED').length} normalized; {view.resolutions.filter(r => r.state === 'UNRESOLVED' || r.state === 'AMBIGUOUS').length} unresolved or ambiguous.</p>
