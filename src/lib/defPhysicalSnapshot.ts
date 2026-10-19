@@ -1,4 +1,5 @@
 import type { ParsedReport } from '../types';
+import { cellNameTokens, DEF_CELL_MASTER_POLICY, type DefCellMasterEvidence } from './defCellMasters';
 
 export const DEF_PHYSICAL_POLICY='DEF_PHYSICAL_SNAPSHOT_V1' as const;
 export interface DefDieGeometry {
@@ -14,6 +15,7 @@ export interface DefPhysicalSnapshot {
   binding:{captureId:string;manifestSha256:string;placementReportId:string;placementArtifactSha256:string;contextIdentity:string};
   fileName:string;
   geometry:DefDieGeometry;
+  cellMasters?:DefCellMasterEvidence;
 }
 
 /** Separate additive parser. Does not change existing saved report evidence.
@@ -43,6 +45,13 @@ export function validatePhysicalSnapshot(snapshot:DefPhysicalSnapshot,reports:re
     || b.placementArtifactSha256!==placement.ingestionIdentity?.artifactChecksum||b.contextIdentity!==placement.ingestionIdentity?.contextIdentity
     || snapshot.fileName!==placement.fileName||g.dbuPerMicron!==capture.units.defDbuPerMicron
     || !['AVAILABLE','UNAVAILABLE','UNSUPPORTED','REJECTED'].includes(g.state)
-    || (g.state==='AVAILABLE'&&(!g.die||g.die.bboxDbu.length!==4||!g.die.bboxDbu.every(Number.isSafeInteger)||!Number.isSafeInteger(g.die.sourceLine)||g.die.sourceLine<1||g.die.bboxMicrons.some((v,i)=>!Number.isFinite(v)||v!==g.die!.bboxDbu[i]/g.dbuPerMicron!))))throw Error('Physical snapshot refused: source/context/geometry binding mismatch.');
+    || (g.state==='AVAILABLE'&&(!g.die||g.die.bboxDbu.length!==4||g.die.bboxMicrons.length!==4||!g.die.bboxDbu.every(Number.isSafeInteger)||!Number.isSafeInteger(g.die.sourceLine)||g.die.sourceLine<1||!Number.isSafeInteger(g.unitsLine)||g.unitsLine===null||g.unitsLine<1||g.die.bboxDbu[2]<=g.die.bboxDbu[0]||g.die.bboxDbu[3]<=g.die.bboxDbu[1]||g.die.bboxMicrons.some((v,i)=>!Number.isFinite(v)||v!==g.die!.bboxDbu[i]/g.dbuPerMicron!))))throw Error('Physical snapshot refused: source/context/geometry binding mismatch.');
+  if(snapshot.cellMasters){
+    const m=snapshot.cellMasters,evidence=placement.spatialEvidence;
+    if(m.policy!==DEF_CELL_MASTER_POLICY||!['AVAILABLE','PARTIAL','UNAVAILABLE','REJECTED'].includes(m.state)||evidence?.kind!=='placement')throw Error('Physical snapshot refused: master schema mismatch.');
+    const placed=new Map(evidence.evidence.placements.map(p=>[p.instanceName,p])),seen=new Set<string>();
+    for(const cell of m.instances){const p=placed.get(cell.instanceName);if(!p||seen.has(cell.instanceName)||!cell.masterName||/\s/.test(cell.masterName)||cell.sourceLine!==p.provenance.line||cell.locationDbu.length!==2||cell.locationDbu.some((v,i)=>v!==p.locationDbu[i])||!['PLACED','FIXED','COVER'].includes(cell.placementStatus)||JSON.stringify(cell.naming)!==JSON.stringify(cellNameTokens(cell.masterName))||cell.orientationState!==(['N','S','E','W','FN','FS','FE','FW'].includes(cell.orientationToken)?'REPORTED_SUPPORTED':'UNSUPPORTED'))throw Error('Physical snapshot refused: master identity/provenance mismatch.');seen.add(cell.instanceName);}
+    if(JSON.stringify(m.distinctMasters)!==JSON.stringify([...new Set(m.instances.map(c=>c.masterName))].sort())||(m.state==='AVAILABLE'&&(m.instances.length!==placed.size||m.ambiguousInstances.length||m.reasons.length)))throw Error('Physical snapshot refused: master coverage mismatch.');
+  }
   return snapshot;
 }

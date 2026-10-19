@@ -11,6 +11,8 @@ import { apiFetch } from '../lib/apiClient';
 import { validatePhysicalSnapshot, type DefPhysicalSnapshot } from '../lib/defPhysicalSnapshot';
 import { placementOriginCoordinates } from '../lib/placementOrigins';
 import { derivePlacementSpan } from '../lib/placementSpan';
+import { physicalCoverage } from '../lib/physicalCoverage';
+import { PhysicalCoverageMatrix } from './PhysicalCoverageMatrix';
 
 export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const result = useMemo(() => {
@@ -28,7 +30,9 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
     try{if(placement?.kind!=='placement')throw Error('Observed DEF placements unavailable.');return {coordinates:[...placementOriginCoordinates(placement.evidence),...view.coordinates.filter(c=>c.type!=='PLACEMENT')],error:''};}
     catch(e){return {coordinates:[],error:e instanceof Error?e.message:'Placement origins unavailable.'};}
   },[reports,view,placementMode]);
-  const [physical,setPhysical]=useState<DefPhysicalSnapshot|null>(null),[physicalError,setPhysicalError]=useState(''),[physicalLoading,setPhysicalLoading]=useState(false);
+  const [loadedPhysical,setPhysical]=useState<DefPhysicalSnapshot|null>(null),[physicalError,setPhysicalError]=useState(''),[physicalLoading,setPhysicalLoading]=useState(false);
+  const physical=loadedPhysical&&view&&loadedPhysical.binding.captureId===view.capture.captureId&&loadedPhysical.binding.manifestSha256===view.capture.manifestSha256
+    &&reports.some(r=>r.id===loadedPhysical.binding.placementReportId&&r.ingestionIdentity?.contextIdentity===loadedPhysical.binding.contextIdentity)?loadedPhysical:null;
   const physicalRequest=useRef<AbortController|null>(null);
   useEffect(()=>{physicalRequest.current?.abort();setPhysical(null);setPhysicalError('');setPhysicalLoading(false);return()=>physicalRequest.current?.abort();},[view]);
   const loadPhysical=async()=>{
@@ -120,14 +124,16 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
     {placementMode==='all'&&<p data-testid="all-origin-coverage">All DEF placement origins: {renderedCoordinates.coordinates.filter(c=>c.type==='PLACEMENT').length} of {view.placedInstances}. Markers show reported origins, not physical cell boundaries. Selected-path sequence and congestion geometry remain separate evidence.</p>}
     <section data-testid="physical-snapshot" className="space-y-2 rounded border border-white/20 p-3">
       <h3>Bounded Physical-Design Evidence Snapshot</h3>
-      <button data-testid="load-physical-snapshot" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={physicalLoading||!view.complete} onClick={()=>void loadPhysical()}>{physicalLoading?'Loading verified geometry…':'Load verified DEF die geometry'}</button>
+      <button data-testid="load-physical-snapshot" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={physicalLoading||!view.complete} onClick={()=>void loadPhysical()}>{physicalLoading?'Loading verified physical evidence…':'Load verified DEF physical evidence'}</button>
       {physicalError&&<p role="alert">{physicalError}</p>}
       <p>Die boundary: {physical?.geometry.state||'Unavailable until verified geometry is loaded'}. Core boundary: unavailable. Placement origins and padded viewing bounds are distinct from physical boundaries.</p>
       {physical?.geometry.die&&<p data-testid="die-geometry">DEF DIEAREA: {physical.geometry.die.bboxDbu.join(', ')} DBU; {physical.geometry.die.bboxMicrons.join(', ')} microns. {physical.geometry.dbuPerMicron} DBU/µm; units line {physical.geometry.unitsLine}; DIEAREA line {physical.geometry.die.sourceLine}. {physical.fileName} · SHA-256 {physical.binding.placementArtifactSha256}.</p>}
       {physical?.geometry.reasons.map(r=><p key={r}>{r}</p>)}
+      {physical?.cellMasters&&<p data-testid="cell-master-coverage">Cell-master evidence: {physical.cellMasters.state}; {physical.cellMasters.instances.length} source-backed instance/master associations; {physical.cellMasters.distinctMasters.length} distinct masters. Family and variant tokens describe naming only; electrical drive is unavailable.</p>}
+      <PhysicalCoverageMatrix rows={physicalCoverage(view,physical,span)} />
     </section>
     <p data-testid="physical-coverage">Timing-related placement subset: {view.coordinates.filter(c=>c.type==='PLACEMENT').length} timing-related instances of {view.placedInstances} placed DEF instances, plus {view.hotspots.length} congestion markers. Current rendered origins: {renderedCoordinates.coordinates.filter(c=>c.type==='PLACEMENT').length}. {physical?.geometry.state==='AVAILABLE'?'Die boundary supplied by the verified additive snapshot; core boundary unavailable.':'Die/core boundaries unavailable in the saved representation.'} Padded viewport extents are not physical boundaries. Marker boxes retain native report geometry and source lines; no routing cause is inferred.</p>
-    <div><PhysicalExplorer coordinates={renderedCoordinates.coordinates} originCloud={placementMode==='all'} dieGeometry={physical?.geometry} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
+    <div><PhysicalExplorer coordinates={renderedCoordinates.coordinates} originCloud={placementMode==='all'} dieGeometry={physical?.geometry} cellMasters={physical?.cellMasters} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
       onSelectHotspot={id => { setHotspots([id]);const pathId=view.findings.find(f => f.hotspotIds.includes(id))?.timingPathId;if(pathId)setSelected(pathId); }} onAction={() => {}} readOnly /></div>
     <details><summary>Resolved instance identities and source lines ({resolved.length})</summary>
       <p>{view.resolutions.filter(r => r.state === 'EXACT').length} exact; {view.resolutions.filter(r => r.state === 'NORMALIZED').length} normalized; {view.resolutions.filter(r => r.state === 'UNRESOLVED' || r.state === 'AMBIGUOUS').length} unresolved or ambiguous.</p>

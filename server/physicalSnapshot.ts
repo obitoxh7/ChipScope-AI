@@ -4,6 +4,8 @@ import { DEF_PHYSICAL_POLICY, parseDefDieGeometry, type DefPhysicalSnapshot } fr
 import type { ReportIngestionService, StoredReport } from './ingestion';
 import { LOCAL_PHASE4_REGISTRATION, readVerifiedCapture, verifiedCaptureExecutionContext, type CaptureRegistration } from './phase4Evidence';
 import { exactKeys } from './phase4Target';
+import { parseDefCellMasters } from '../src/lib/defCellMasters';
+import { validatePhysicalSnapshot } from '../src/lib/defPhysicalSnapshot';
 
 export function physicalSnapshot(owner:string,input:unknown,records:readonly StoredReport[],registration:CaptureRegistration=LOCAL_PHASE4_REGISTRATION):DefPhysicalSnapshot {
   if(owner!==registration.context.ownerId||!exactKeys(input,['captureId','manifestSha256']))throw Error('Physical capture selection refused.');
@@ -16,7 +18,9 @@ export function physicalSnapshot(owner:string,input:unknown,records:readonly Sto
       || !contextsComparable(contextForReport(matches[0].report),contextForAssertion(grant)))throw Error('Saved physical evidence mismatch.');
   }
   const artifact=manifest.artifacts.placement,placement=saved.find(r=>r.report.fileName===artifact.file)!;
-  return {schemaVersion:1,policy:DEF_PHYSICAL_POLICY,binding:{captureId:manifest.capture.captureId,manifestSha256:capture.manifestSha256,placementReportId:placement.report.id,placementArtifactSha256:artifact.sha256,contextIdentity:placement.report.ingestionIdentity!.contextIdentity},fileName:artifact.file,geometry:parseDefDieGeometry(capture.bytes[artifact.file].toString('utf8'))};
+  const text=capture.bytes[artifact.file].toString('utf8');
+  const snapshot:DefPhysicalSnapshot={schemaVersion:1,policy:DEF_PHYSICAL_POLICY,binding:{captureId:manifest.capture.captureId,manifestSha256:capture.manifestSha256,placementReportId:placement.report.id,placementArtifactSha256:artifact.sha256,contextIdentity:placement.report.ingestionIdentity!.contextIdentity},fileName:artifact.file,geometry:parseDefDieGeometry(text),cellMasters:parseDefCellMasters(text)};
+  return validatePhysicalSnapshot(snapshot,saved.map(r=>r.report));
 }
 
 export function installPhysicalSnapshotRoute(app:Express,reports:ReportIngestionService,enabled:boolean){

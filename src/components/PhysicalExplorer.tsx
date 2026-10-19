@@ -21,12 +21,14 @@ import {
 import { TclExecutionConsole } from "./TclExecutionConsole";
 import type { PlacementSequence } from '../lib/capturePresentation';
 import type { DefDieGeometry } from '../lib/defPhysicalSnapshot';
+import type { DefCellMasterEvidence } from '../lib/defCellMasters';
 
 export interface PhysicalExplorerProps {
   readOnly?: boolean;
   pathSequence?: PlacementSequence;
   dieGeometry?:DefDieGeometry;
   originCloud?:boolean;
+  cellMasters?:DefCellMasterEvidence;
   coordinates: HotspotCoordinate[];
   onAction: (prompt: string) => void;
   selectedHotspotIds?: string[];
@@ -67,6 +69,7 @@ export function PhysicalExplorer({
   pathSequence,
   dieGeometry,
   originCloud=false,
+  cellMasters,
 }: PhysicalExplorerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [localSelectedCoords, setLocalSelectedCoords] = useState<HotspotCoordinate[]>([]);
@@ -146,6 +149,7 @@ export function PhysicalExplorer({
   };
 
   const selectedIds=useMemo(()=>new Set(selectedCoords.map(c=>c.id)),[selectedCoords]);
+  const mastersByInstance=useMemo(()=>new globalThis.Map(cellMasters?.instances.map(c=>[c.instanceName,c])||[]),[cellMasters]);
   const relatedIds=useMemo(()=>new Set(pathSequence?.segments.flatMap(s=>s.map(p=>p.id))||[]),[pathSequence]);
   const filtered = useMemo(() => {
     if (!hasCoords) return [];
@@ -922,6 +926,12 @@ export function PhysicalExplorer({
                       </div>
                     </div>
                   </div>
+                  {mastersByInstance.has(sc.id!)&&<section data-testid="cell-master-inspector" className="space-y-1 rounded border border-cyan-500/20 p-2 text-xs [overflow-wrap:anywhere]">
+                    <p>Exact instance: {mastersByInstance.get(sc.id!)!.instanceName}</p><p>Exact DEF cell master: {mastersByInstance.get(sc.id!)!.masterName}</p>
+                    <p>Reported orientation: {mastersByInstance.get(sc.id!)!.orientationToken} ({mastersByInstance.get(sc.id!)!.orientationState}); placement status: {mastersByInstance.get(sc.id!)!.placementStatus}.</p>
+                    <p>Family token: {mastersByInstance.get(sc.id!)!.naming.family??'Unknown'}; naming-variant token: {mastersByInstance.get(sc.id!)!.naming.variant??'Unknown'} ({mastersByInstance.get(sc.id!)!.naming.state}).</p>
+                    <p>DEF source line {mastersByInstance.get(sc.id!)!.sourceLine}; original DBU {mastersByInstance.get(sc.id!)!.locationDbu.join(', ')}. Electrical drive, characterized delay and cell dimensions: unavailable.</p>
+                  </section>}
                   {sc.recommendedEco && (
                     <div className="bg-slate-900 border border-slate-800 rounded p-2.5 shadow-sm">
                       <div className="text-[9px] text-slate-500 uppercase tracking-widest mb-1 block">
