@@ -3,11 +3,13 @@ import { apiFetch } from '../lib/apiClient';
 import { readSavedInvestigationResponse } from '../lib/savedInvestigationResponse';
 import type { SavedInvestigationResult, SavedInvestigationSelection } from '../lib/engineering/investigation';
 import type { ParsedReport } from '../types';
-import { evidenceMarkdown } from '../lib/evidenceMarkdown';
+import { evidenceMarkdown, type EvidenceEnrichment } from '../lib/evidenceMarkdown';
+import { diagnosticTcl } from '../lib/diagnosticTcl';
 
 /** Mounted with a capture/path key by the existing capture selection owner. */
-export function HistoricalInvestigationPreview({selection, available, nativeIndex, report}: {
+export function HistoricalInvestigationPreview({selection, available, nativeIndex, report, enrichment}: {
   selection: SavedInvestigationSelection; available: boolean; nativeIndex?: number; report?: ParsedReport;
+  enrichment?: EvidenceEnrichment;
 }) {
   const [result,setResult]=useState<SavedInvestigationResult|null>(null);
   const [error,setError]=useState('');
@@ -43,7 +45,7 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
   const download=()=>{
     if(!result || !report || loading)return;
     try {
-      const text=evidenceMarkdown({selection,result,report,exportedAt:new Date().toISOString()});
+      const text=evidenceMarkdown({selection,result,report,enrichment,exportedAt:new Date().toISOString()});
       const url=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));
       const link=document.createElement('a');link.href=url;link.download='chipscope-evidence.md';link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -59,6 +61,7 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
     </button>
     {result?.status==='RESOLVED' && report && <button data-testid="download-evidence-markdown" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={loading} onClick={download}>Download evidence Markdown</button>}
     {result?.status==='RESOLVED' && <button data-testid="save-investigation" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={loading||saving} onClick={()=>void save()}>{saving?'Saving investigation…':'Save investigation to Engineering Memory'}</button>}
+    <div data-testid="diagnostic-tcl-status" className="space-y-1 text-sm"><button disabled className="rounded border border-white/20 p-2 opacity-50">Diagnostic TCL export unavailable</button><p>{diagnosticTcl.state}: {diagnosticTcl.reason}</p></div>
     {saved&&<p role="status" data-testid="investigation-saved">{saved}</p>}
     {!available && <p role="status">Unsupported: load the complete matching saved timing, placement and congestion capture first.</p>}
     {loading && <p role="status">Validating the saved capture and selected source path…</p>}

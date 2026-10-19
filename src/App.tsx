@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { diagnosticTcl } from './lib/diagnosticTcl';
 import {
   Terminal,
   MessageSquare,
@@ -3894,32 +3895,18 @@ ${explanationText ? `\n**Parser Engine Analysis Details:**\n${explanationText}` 
                     EXPERIMENTAL / UNVALIDATED TCL
                   </h2>
                   <p className="text-slate-500 text-xs font-mono mt-1">
-                    AI-generated proposals only. Validated actions are read-only broker operations with explicit evidence and approval.
+                    {diagnosticTcl.state}: {diagnosticTcl.reason}
                   </p>
                 </div>
                 <div className="flex gap-4">
                   <button
-                    onClick={() => {
-                      const element = document.createElement("a");
-                      const file = new Blob([tclOutput], {
-                        type: "text/plain",
-                      });
-                      element.href = URL.createObjectURL(file);
-                      element.download = "chipscope_eco.tcl";
-                      document.body.appendChild(element);
-                      element.click();
-                      toast.success("TCL Script exported.");
-                    }}
-                    disabled={!tclOutput}
+                    disabled
                     className="flex items-center gap-2 px-4 py-2 bg-slate-900 border border-cyan-500/20 rounded-xl text-xs text-cyan-400 hover:bg-cyan-500/10 disabled:opacity-50 transition-all font-bold"
                   >
                     <Download className="w-4 h-4" /> Download .tcl
                   </button>
                   <button
-                    onClick={() =>
-                      toast.info("Script synced to active EDA session buffer.")
-                    }
-                    disabled={!tclOutput}
+                    disabled
                     className="px-6 py-2 bg-cyan-500 text-slate-950 rounded-xl text-xs font-black hover:bg-cyan-400 disabled:opacity-50 transition-all shadow-[0_0_15px_rgba(0,242,255,0.2)]"
                   >
                     COPY TO EXPERIMENTAL SESSION

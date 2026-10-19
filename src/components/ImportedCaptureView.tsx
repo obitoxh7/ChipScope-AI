@@ -107,7 +107,7 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
       })}
     </div>
     <div className="h-[520px]"><TimingPathExplorer paths={view.paths} selectedPathId={selected} onSelectPath={selectPath} filter="" /></div>
-    {selection && <HistoricalInvestigationPreview key={JSON.stringify([selection,view.complete])} selection={selection} available={view.complete} nativeIndex={view.nativeIndices.get(selection.timingPathId)} report={selectedReports[0]} />}
+    {selection && <HistoricalInvestigationPreview key={JSON.stringify([selection,view.complete])} selection={selection} available={view.complete} nativeIndex={view.nativeIndices.get(selection.timingPathId)} report={selectedReports[0]} enrichment={{view,reports,graph:graph.value,physical}} />}
     {graph.error && <p role="alert">{graph.error}</p>}
     {graph.value && <CaptureGraphExplorer graph={graph.value} selectedPathId={selected} />}
     {spanProjection.error&&<p role="status">{spanProjection.error}</p>}

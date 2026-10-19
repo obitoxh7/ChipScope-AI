@@ -1,19 +1,34 @@
 import type { ParsedReport } from '../types';
 import type { SavedInvestigationResult, SavedInvestigationSelection } from './engineering/investigation';
 import { contextForAssertion, contextForReport, contextsComparable } from './contextPolicy';
+import type { importedSpatialEvidence } from './importedSpatialEvidence';
+import { CAPTURE_GRAPH_POLICY, type CaptureEvidenceGraph } from './engineering/captureGraph';
+import { entityId } from './engineering/model';
+import { validatePhysicalSnapshot, type DefPhysicalSnapshot } from './defPhysicalSnapshot';
+import { derivePlacementSpan } from './placementSpan';
+import { physicalCoverage } from './physicalCoverage';
+import { diagnosticTcl } from './diagnosticTcl';
+
+export interface EvidenceEnrichment {
+  view: NonNullable<ReturnType<typeof importedSpatialEvidence>>;
+  reports: readonly ParsedReport[];
+  graph: CaptureEvidenceGraph | null;
+  physical: DefPhysicalSnapshot | null;
+}
 
 export interface EvidenceMarkdownInput {
   selection: SavedInvestigationSelection;
   result: SavedInvestigationResult;
   report: ParsedReport;
   exportedAt: string;
+  enrichment?: EvidenceEnrichment;
 }
 
 // Text only: do not allow source identifiers to introduce Markdown or HTML.
 export const markdownText = (value: unknown): string => String(value ?? 'Unavailable')
   .replace(/[\x00-\x1f\x7f]/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/[\\`*_{}\[\]()#+.!|~-]/g, '\\$&');
-const safeFile = (name: string) => {
+export const safeFile = (name: string) => {
   if (!name || /[\\/\x00-\x1f]/.test(name)) throw Error('Export refused: unsafe source filename.');
   return markdownText(name);
 };
@@ -75,6 +90,37 @@ export function evidenceMarkdown(input: EvidenceMarkdownInput): string {
   for(const h of p.previews)lines.push(`- ${markdownText(h.hypothesisCategory)}: ${markdownText(h.hypothesisState)} / ${markdownText(h.confidence)}`,
     `  - Missing evidence: ${markdownText(h.missingEvidence.length?h.missingEvidence.join(', '):'None recorded')}`,
     `  - Rationale: ${markdownText(h.rationale)}`,'  - Expected numeric improvement: Unavailable; non-executable preview.');
+  if(input.enrichment){
+    const {view,reports,graph,physical}=input.enrichment;
+    if(view.capture.captureId!==s.captureId||view.capture.manifestSha256!==s.manifestSha256||!view.paths.includes(path)
+      ||!reports.includes(report)||reports.some(r=>JSON.stringify(r.captureProvenance)!==JSON.stringify(capture)))throw Error('Export refused: stale enrichment capture/path.');
+    const snapshot=physical?validatePhysicalSnapshot(physical,reports):null,span=derivePlacementSpan(view,path);
+    if(graph){
+      const expected=entityId(CAPTURE_GRAPH_POLICY,s.captureId,s.manifestSha256,report.ingestionIdentity!.engineeringIdentity);
+      const node=graph.nodes.find(n=>n.id===graph.pathNodes[s.timingPathId]);
+      if(graph.policy!==CAPTURE_GRAPH_POLICY||graph.captureKey!==expected||node?.type!=='path'||node.properties.timingPathId!==s.timingPathId
+        ||!node.sources?.some(ref=>ref.reportId===report.id&&ref.artifactSha256===b.timingArtifactSha256&&ref.lineStart===b.sourceLineStart&&ref.lineEnd===b.sourceLineEnd))throw Error('Export refused: graph binding mismatch.');
+      const edges=graph.edges.filter(e=>e.from===node.id||e.to===node.id);
+      lines.push('', '## Selected-path Evidence Graph', '',row('Policy',graph.policy),row('Direct relationships',edges.length),
+        'Bounded direct neighborhood only. Relationships describe reported order or geometric association; causation is unverified.');
+      for(const edge of edges.slice(0,100)){
+        lines.push(`- ${markdownText(edge.kind)}: ${markdownText(edge.relation)}; method ${markdownText(edge.derivation?.method||'source observation')}`);
+        for(const ref of edge.sources||[])lines.push(`  - Source: ${safeFile(ref.fileName)}; SHA-256 ${markdownText(ref.artifactSha256)}; lines ${ref.lineStart??'unavailable'}–${ref.lineEnd??'unavailable'}`);
+      }
+      if(edges.length>100)lines.push('Additional direct relationships omitted at the 100-edge export bound.');
+    }else lines.push('', '## Selected-path Evidence Graph', '', 'UNAVAILABLE: no compatible graph projection loaded.');
+    lines.push('', '## Bounded Physical-Design Evidence Snapshot', '');
+    for(const row of physicalCoverage(view,snapshot,span))lines.push(`- ${markdownText(row.domain)}: ${markdownText(row.state)}; ${row.count??'unavailable'}; ${markdownText(row.evidence)}. ${markdownText(row.detail)}`);
+    if(snapshot?.geometry.die)lines.push(row('Observed DIEAREA (DBU)',snapshot.geometry.die.bboxDbu.join(', ')),row('DIEAREA (microns)',snapshot.geometry.die.bboxMicrons.join(', ')),row('DEF units per micron',snapshot.geometry.dbuPerMicron),row('Units source line',snapshot.geometry.unitsLine),row('DIEAREA source line',snapshot.geometry.die.sourceLine));
+    lines.push('', '### Derived Instance-Origin Manhattan Placement Span', '',row('Policy',span.policy),row('Reported origin-visit coverage',span.state),row('Supported hops',span.supportedHops),row('Unavailable hops',span.unavailableHops),row('Supported-hop sum (microns)',span.totalSupportedMicrons?.toFixed(3)),row('Maximum supported hop (microns)',span.maxSupportedMicrons?.toFixed(3)),...span.limitations.map(v=>`- ${markdownText(v)}`));
+    lines.push('', '### Source-backed masters along reported instance visits', '');
+    const names=new Set(span.hops.flatMap(h=>[h.from,h.to]));
+    const cells=snapshot?.cellMasters?.instances.filter(c=>names.has(c.instanceName))||[];
+    if(!cells.length)lines.push('UNAVAILABLE: no compatible master associations loaded for these visits.');
+    for(const cell of cells.slice(0,100))lines.push(`- ${markdownText(cell.instanceName)}: ${markdownText(cell.masterName)}; origin (${cell.locationDbu.join(', ')}) DBU; orientation ${markdownText(cell.orientationToken)} (${markdownText(cell.orientationState)}); source line ${cell.sourceLine}; naming ${markdownText(cell.naming.state)}, family ${markdownText(cell.naming.family)}, variant ${markdownText(cell.naming.variant)}. Electrical drive and dimensions unavailable.`);
+    if(cells.length>100)lines.push('Additional master associations omitted at the 100-instance export bound.');
+  }
+  lines.push('', '## Controlled actions', '',row('Diagnostic TCL',diagnosticTcl.state),markdownText(diagnosticTcl.reason));
   lines.push('', '## Uncertainty and limitations', '',...p.limitations.map(v=>`- ${markdownText(v)}`),
     '- Placement origins and reported pin order are not physical pin positions, routed wires or classified cell/net delays.',
     '- Persisted or exported investigations are historical records, not autonomous learning or validated engineering outcomes.','');

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/apiClient';
 import type { InvestigationRecord } from '../lib/engineering/investigationMemory';
+import { investigationMarkdown } from '../lib/investigationMarkdown';
 
 export function InvestigationMemory(){
   const [records,setRecords]=useState<InvestigationRecord[]>([]),[selected,setSelected]=useState<string|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false);
@@ -12,6 +13,7 @@ export function InvestigationMemory(){
   };
   useEffect(()=>{void load();return()=>request.current?.abort();},[]);
   const record=records.find(r=>r.id===selected);
+  const download=()=>{if(!record)return;try{const content=investigationMarkdown(record,new Date().toISOString()),url=URL.createObjectURL(new Blob([content],{type:'text/markdown;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='chipscope-historical-investigation.md';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(e instanceof Error?e.message:'Historical export unavailable.');}};
   return <section aria-label="Persistent investigation memory" data-testid="investigation-memory" className="min-w-0 space-y-4 p-5 [overflow-wrap:anywhere]">
     <h2 className="text-xl font-semibold">Engineering Investigation Memory</h2>
     <p>Authenticated historical investigations. These records are not live design state, autonomous learning or validated ECO outcomes. Each record retains its own capture, context and algorithm versions.</p>
@@ -23,6 +25,7 @@ export function InvestigationMemory(){
     </button>)}</div>
     {record&&<article data-testid="memory-detail" className="space-y-2 rounded border border-cyan-500/30 p-3">
       <h3>Historical investigation · {record.result.code}</h3><p>{record.createdAt} · {record.context.runId} · {record.context.corner} · {record.context.mode} · {record.context.scenario}</p>
+      <button data-testid="download-historical-markdown" className="rounded border border-white/20 p-2" onClick={download}>Download historical evidence Markdown</button>
       <p>Capture: {record.selection.captureId} · manifest SHA-256 {record.selection.manifestSha256}</p><p>Report/path: {record.selection.reportId} · {record.selection.timingPathId}</p>
       <p>{record.path.startpoint??'Unavailable'} → {record.path.endpoint}; slack {record.path.slackNs===null?'Unavailable':`${record.path.slackNs} ns`}; source lines {record.path.sourceLineStart}–{record.path.sourceLineEnd}</p>
       <p>Historical report/path: {record.result.binding?.historicalReportId} · {record.result.binding?.historicalTimingPathId}</p>
