@@ -10,6 +10,7 @@ import { CaptureGraphExplorer } from './CaptureGraphExplorer';
 import { apiFetch } from '../lib/apiClient';
 import { validatePhysicalSnapshot, type DefPhysicalSnapshot } from '../lib/defPhysicalSnapshot';
 import { placementOriginCoordinates } from '../lib/placementOrigins';
+import { derivePlacementSpan } from '../lib/placementSpan';
 
 export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const result = useMemo(() => {
@@ -42,6 +43,8 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
     catch(e){return {value:null,error:e instanceof Error?e.message:'Graph unavailable.'};}
   },[reports,view]);
   const sequence = useMemo(() => view ? placementSequence(view, view.paths.find(p => p.id === selected)) : null, [view, selected]);
+  const spanProjection=useMemo(()=>{const path=view?.paths.find(p=>p.id===selected);try{return {value:view&&path?derivePlacementSpan(view,path):null,error:''};}catch(e){return {value:null,error:e instanceof Error?e.message:'Placement span unavailable.'};}},[view,selected]);
+  const span=spanProjection.value;
   useEffect(() => {
     setSelected(view?.findings[0]?.timingPathId || view?.paths[0]?.id || null);
     setHotspots(view?.findings[0]?.hotspotIds || []);
@@ -103,6 +106,14 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
     {selection && <HistoricalInvestigationPreview key={JSON.stringify([selection,view.complete])} selection={selection} available={view.complete} nativeIndex={view.nativeIndices.get(selection.timingPathId)} report={selectedReports[0]} />}
     {graph.error && <p role="alert">{graph.error}</p>}
     {graph.value && <CaptureGraphExplorer graph={graph.value} selectedPathId={selected} />}
+    {spanProjection.error&&<p role="status">{spanProjection.error}</p>}
+    {span&&<section data-testid="placement-span" className="space-y-2 rounded border border-white/20 p-3">
+      <h3>Instance-Origin Manhattan Placement Span</h3>
+      <p>Reported origin-visit coverage: {span.state}. Supported hops: {span.supportedHops}; unavailable hops: {span.unavailableHops}; same-instance consecutive stage transitions collapsed: {span.sameInstanceStageTransitions}.</p>
+      <p>Total for supported hops: {span.totalSupportedMicrons===null?'Unavailable':`${span.totalSupportedMicrons.toFixed(3)} µm`}; maximum supported hop: {span.maxSupportedMicrons===null?'Unavailable':`${span.maxSupportedMicrons.toFixed(3)} µm`}. A partial sum is not a complete path length.</p>
+      <p>{span.limitations.join(' ')}</p><p>Policy: {span.policy}; timing lines {span.source.timingLineStart}–{span.source.timingLineEnd}; placement SHA-256 {span.source.placementSha256}.</p>
+      <details><summary>Reported hops and gaps ({span.hops.length})</summary><ul className="max-h-64 overflow-auto">{span.hops.map((h,i)=><li key={i}>{h.from} → {h.to}: {h.distanceMicrons===null?`Unavailable (${h.reason})`:`${h.distanceMicrons.toFixed(3)} µm`}; stage ordinals {h.fromStage??'reported boundary'} → {h.toStage??'reported boundary'}.</li>)}</ul></details>
+    </section>}
     <h3 className="font-semibold">Source-backed placement and congestion (microns)</h3>
     <label className="block">Placement coverage<select data-testid="placement-mode" className="block w-full rounded bg-slate-950 p-2" value={placementMode} onChange={e=>setPlacementMode(e.target.value as 'timing'|'all')}><option value="timing">Timing-related placements</option><option value="all">All DEF placement origins</option></select></label>
     {renderedCoordinates.error&&<p role="alert">{renderedCoordinates.error}</p>}
