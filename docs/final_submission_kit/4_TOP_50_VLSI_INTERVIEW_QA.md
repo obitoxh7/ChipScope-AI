@@ -2,6 +2,8 @@
 
 These are prepared technical questions, not a named company's internal interview bank. Give the short technical answer first, then connect it to the real project. Do not claim tape-out, signoff, autonomous learning or ECO improvement that the evidence does not establish.
 
+These 50 answers describe accepted Build 7.1. [Current verification and scope limits](README.md#build-71-documentation-verification) link the actual source and retained acceptance records; older Build 7 results remain historical. Cell placement boxes are now available through an optional verified LEF layer, while pin geometry, routed wires and validated ECO outcomes remain unavailable.
+
 ## Q1. Explain RTL-to-GDSII and identify where your project fits.
 
 **Answer:** RTL is synthesized into a technology-mapped netlist, then implemented through floorplanning, power planning, placement, clock-tree synthesis, routing, extraction and verification. The process is iterative. GDSII represents physical layout data, not proof that every signoff requirement passed. ChipScope consumes captured implementation/timing reports; it does not perform this entire flow. Its contribution is connecting source-bound observations for investigation.
@@ -24,9 +26,11 @@ These are prepared technical questions, not a named company's internal interview
 
 **Answer:** A master defines a reusable cell's logical/physical/electrical characteristics through compatible library views. An instance is one use of that master in a design, with a unique design identity and placement. Thousands of instances can share one master. DEF origin and orientation are instance attributes; characterized delay depends on library/PVT/load/slew. A name such as `sky130_fd_sc_hd__buf_2` does not by itself provide those characterized values.
 
+Build 7.1 matches all 165 genuine DEF masters to the pinned SKY130HD LEF and derives 21,297 instance placement boxes. For example, clkbuf_16 has source SIZE 9.2 × 2.72 µm; that is a physical dimension, not a delay or drive rating. Missing/unsupported geometry is withheld rather than guessed.
+
 ## Q6. Why are global placement and legalization separate concerns?
 
-**Answer:** Global placement seeks useful approximate positions for objectives such as wirelength and density. Legalization places instances on valid rows/sites and removes forbidden overlaps while respecting constraints. Detailed placement further improves legal local arrangements. An origin being inside the die does not prove its placement legal. ChipScope does not claim legalization, footprint compatibility or row/site validation without the required physical-library/design evidence.
+**Answer:** Global placement seeks useful approximate positions for objectives such as wirelength and density. Legalization places instances on valid rows/sites and removes forbidden overlaps while respecting constraints. Detailed placement further improves legal local arrangements. An origin or LEF placement rectangle being inside the die does not prove legalization or row/site compatibility. Build 7.1 verifies a supported SIZE rectangle and reported orientation; it does not validate a proposed replacement's legality or perform legalization.
 
 ## Q7. What does clock-tree synthesis do?
 
@@ -70,7 +74,7 @@ These are prepared technical questions, not a named company's internal interview
 
 ## Q16. What is congestion, and why is origin overlap insufficient evidence of utilization?
 
-**Answer:** Routing congestion concerns demand relative to available routing resources under a defined model. Utilization/overflow require actual demand/capacity information. Placed instances inside a reported region provide geometric co-location, but not the amount of demand, capacity, detour or timing effect. The project's hotspot ranking is therefore Geometric Association Priority, with unknown severity/layer disclosed.
+**Answer:** Routing congestion concerns demand relative to available routing resources under a defined model. Utilization/overflow require actual demand/capacity information. Origin membership and positive-area placement-box overlap provide geometric co-location, not demand, capacity, detour or timing effect. Build 7.1 retains these as separate noncausal associations; existing hotspot ranking still uses its accepted origin-based graph evidence. Layer/severity stay unknown when absent. More overlap records do not establish more timing-caused failures.
 
 ## Q17. What is the difference between DRC and LVS?
 
@@ -86,7 +90,11 @@ These are prepared technical questions, not a named company's internal interview
 
 ## Q20. Explain DEF, LEF and Liberty in one comparison.
 
-**Answer:** DEF describes design-specific physical information such as instance placement and other supported design data. LEF provides physical abstractions such as technology/cell geometry. Liberty provides characterized logical, timing, constraint and power information. A DEF master name links to a library view but does not embed every characterization. ChipScope can show an origin/master/orientation while still refusing a cell footprint or electrical replacement claim.
+**Answer:** DEF describes design-specific physical information such as instance placement; LEF supplies physical abstractions; Liberty supplies characterized logical, timing, constraint and power information. Build 7.1 matches exact DEF master names to a checksum-verified local SKY130HD LEF and reads MACRO SIZE, optional ORIGIN and SYMMETRY. It follows supported nested blocks, rejects conflicting definitions/invalid dimensions and retains source lines. Its optional placement boxes do not extract pins, obstructions, routes or electrical models. A matching filename or numerical cell suffix would not establish compatibility.
+
+DEF placement locates the lower-left of the oriented SIZE box. For LEF width W and height H, N/S/FN/FS use W × H and E/W/FE/FW use H × W. ORIGIN affects local shapes, not an extra world displacement of this placement extent. Thus N and FS can have identical boxes while their pins differ. Geometry alone cannot authorize a replacement.
+
+**Follow-up:** Why would rotating a DEF placement point around world (0,0) produce an incorrect instance box?
 
 ## Q21. What data is needed to compare two cell variants electrically?
 
@@ -132,7 +140,7 @@ These are prepared technical questions, not a named company's internal interview
 
 ## Q31. How do you safely normalize units in a report parser?
 
-**Answer:** Parse complete supported tokens, preserve explicit/declaration context and convert supported quantities into canonical units while retaining provenance. Reject malformed or contradictory quantities instead of accepting numeric prefixes. Keep missing values unavailable. The project preserves canonical nanoseconds for supported timing values and explicit DBU-to-micron conversion for physical origins. A number without the relevant unit/scope is insufficient for a cross-report calculation.
+**Answer:** Parse complete supported tokens, preserve explicit/declaration context and convert supported quantities into canonical units while retaining provenance. Reject malformed or contradictory quantities instead of accepting numeric prefixes. Keep missing values unavailable. The project preserves canonical nanoseconds and divides DEF placement DBU by declared units per micron; 254380 DBU / 1000 = 254.38 µm. LEF SIZE is already in microns and must not be divided again. Preserve original DBU and source lines as well as the derived bbox. A number without a compatible unit/scope is insufficient for comparison.
 
 ## Q32. Why should recommendations and observations be parsed differently?
 
@@ -158,7 +166,9 @@ These are prepared technical questions, not a named company's internal interview
 
 ## Q37. Does an Evidence Graph edge prove causation?
 
-**Answer:** No. An edge can represent a reported relationship or a deterministic derivation with source references. Origin-in-box overlap is a geometric relationship. Path stage order is a reported sequence. Neither proves that a region caused timing failure or that a physical instance is the limiting electrical element. The graph explicitly keeps causation unverified.
+**Answer:** No. An edge can represent a reported relationship or deterministic derivation with source references. The existing graph's `INSTANCE_ORIGIN_OVERLAPS_HOTSPOT` edge is inclusive point-in-box evidence. Build 7.1 additionally computes separate projection records named `INSTANCE_ORIGIN_IN_HOTSPOT` and `INSTANCE_FOOTPRINT_OVERLAPS_HOTSPOT`; those are not new graph edges. The second requires positive-area rectangle intersection on both axes, excluding boundary-only contact and invalid/zero-area rectangles. Neither relation establishes a delay mechanism. The genuine 54/95 all-placement association counts do not alter Path 226's INCONCLUSIVE / LOW result or Path 101's BLOCKED_EVIDENCE result.
+
+**Follow-up:** Can a footprint cross a region boundary even when its DEF placement point is outside the region?
 
 ## Q38. What is Engineering Memory in this project?
 
@@ -170,13 +180,13 @@ These are prepared technical questions, not a named company's internal interview
 
 ## Q40. Why is your viewer a bounded snapshot rather than a complete digital twin?
 
-**Answer:** It represents only supported captured observations. It lacks verified core geometry, actual cell/pin footprints, routed wires, extraction and validated live design synchronization. Placed origins and a die boundary are valuable but incomplete. The coverage matrix distinguishes source observations, derived measurements, illustrations and unavailable evidence so that a persuasive picture does not imply a complete physical model.
+**Answer:** It represents supported captured observations, including Build 7.1's optional LEF SIZE placement boxes. It still lacks verified core geometry, extracted pins/obstructions, routed wires, parsed SPEF and validated live design synchronization. A SIZE box is a placement extent, not every physical shape. The separate source panel/inspector identifies verified geometry, and absence of optional LEF retains origin-only inspection. The older coverage matrix and current Markdown exports still say footprint/dimensions unavailable because those paths were not extended; this is a documented implementation inconsistency, not evidence that the viewer exports a complete model. Historical Memory is not backfilled.
 
 ## Q41. Explain the Manhattan span and its gaps.
 
 **Answer:** Between supported origin visits, the metric is |x₂−x₁|+|y₂−y₁| in microns. Consecutive same-instance pins are collapsed, later revisits remain distinct, and unsupported ports/identities break the sequence. Supported hops are not bridged across gaps. Path 226 has 32 supported hops and one port gap, so 1404.140 µm is a partial supported sum, not full routed length.
 
-## Q42. What does the Build 7 QoR profiler actually compute?
+## Q42. What does the retained Build 7.1 QoR profiler actually compute?
 
 **Answer:** It computes captured path/slack coverage, negative-path counts and compatible per-group observed minimum/negative sum. It uses literal matching source group headers and explicit check-scope evidence. The genuine 301-path set has 162 negative paths across separate groups. The core_clock setup subset sum is −120.5572 ns, while the vclk subset sum is −29.0824 ns. They are not merged into universal design TNS.
 
@@ -202,6 +212,8 @@ These are prepared technical questions, not a named company's internal interview
 
 **Answer:** Profile the same source/capture/view/workload before and after, repeat measurements and retain outliers. Separate API/reload, drawing and interaction costs. Preserve object coverage, coordinate consistency, selection, hit testing, resize and device-scale behavior. A bounded static minimap raster can remove repeated drawing without changing source geometry, but its measured result and fallback must pass before acceptance. Do not claim zero jank or interpret JS heap as total GPU memory.
 
+Accepted Build 7.1 three-trial medians were 0.233 → 0.240 s for origin pan/zoom, and 0.335 s in footprint mode. The first baseline trial may overlap a focused test, so these overall medians are descriptive; no isolated optimization or reload-speedup claim follows. Server report processing was about 1.27–1.73 s versus roughly 3.1–5.5 ms baseline Canvas background medians. That did not justify a worker. No new optimization, 60 FPS, memory reduction or 6.4-to-3.4-second improvement is claimed.
+
 ## Q48. How do you test stale responses and failures end to end?
 
 **Answer:** Use real browser interactions and source-bound server responses. Abort/fail a preview request and confirm old results/exports clear, retry and confirm the genuine outcome, hold a real response while selecting another path, then release it and verify it cannot replace the new result. Unit tests alone do not establish that integrated behavior. Corrupt-record/key-loss tests use isolated test fixtures rather than damaging the original private store.
@@ -210,8 +222,10 @@ These are prepared technical questions, not a named company's internal interview
 
 **Answer:** Authenticate → recognize source bytes → parse/normalize → persist authenticated reports → restore compatible capture → build shared projection/graph → investigate and export → explicitly archive history. Development gates add focused/adverse tests, browser checks, preservation checks and commits. A release also requires full regression, compilation, payload manifest verification and actual Windows launcher/Chromium acceptance. The compiled package uses the existing Node/dependencies/private profile; it is not a standalone executable.
 
+Build 7.1 adds the optional source-bound DEF/LEF snapshot → placement-box projection → viewer path. Existing records report 964 passing tests, actual CMD/Chromium acceptance and 3,054 protected files unchanged. A documentation review reads those records and verifies file integrity; it must not claim to have rerun them or rebuilt the release.
+
 ## Q50. What can ChipScope not do yet, and what is your strongest defensible contribution?
 
-**Answer:** It cannot prove timing causality from overlap, reconstruct routed geometry, supply missing characterized libraries/parasitics, validate ECO benefit, perform signoff or autonomously learn fixes. My contribution is a working source/identity-safe evidence workflow with deterministic group-scoped analysis, duplicate-aware associations, honest refusal and reproducible verification. The next step should establish compatible richer evidence and controlled validation before enabling any optimization action.
+**Answer:** It cannot prove timing causality from overlap, reconstruct routed geometry, supply missing characterized libraries/parasitics, validate ECO benefit, perform signoff or autonomously learn fixes. Build 7.1 does supply verified LEF placement boxes, but its older coverage/export/graph contracts do not incorporate that layer. My contribution is a working source/identity-safe evidence workflow, bounded source-backed geometry, deterministic group-scoped analysis, duplicate-aware associations and honest refusal. Coherent geometry contracts and controlled electrical/physical before/after validation are future prerequisites for optimization and trustworthy outcome-based learning.
 
 **Follow-up:** If a reviewer asks for the proof, open the actual source range, manifest, test log and accepted packaged behavior instead of relying on a screenshot alone.

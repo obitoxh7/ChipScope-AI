@@ -1,6 +1,6 @@
 # 3. Viva slides and live demonstration
 
-This Markdown document contains exactly 15 slide outlines. It is not a PowerPoint file. Transfer the content into your institution's presentation template. Use VERIFICATION.md for the final accepted release/test/performance figures; do not replace them with targets or guesses.
+This Markdown document contains exactly 15 slide outlines and one 180-second live demonstration script for accepted Build 7.1. It is not a PowerPoint file. Transfer content into your institution's template. Use [Build 7.1 documentation verification](README.md#build-71-documentation-verification) and its linked accepted records for release/test/performance figures. VERIFICATION.md is historical Build 7 evidence, preserved unchanged.
 
 ## Slide 1 — ChipScope AI: source-bound engineering evidence
 
@@ -25,7 +25,8 @@ This Markdown document contains exactly 15 slide outlines. It is not a PowerPoin
 
 ## Slide 4 — Genuine input evidence
 
-**Content:** Three artifacts; 301 paths; 21,297 placed origins; 11 markers; 165 master names; 1,000 DBU/µm.  
+**Content:** Three genuine capture artifacts plus a separately pinned local SKY130HD LEF; 301 paths, 162 negative slacks, 21,297 placed instances, 165 masters, 11 markers; 1,000 DBU/µm.
+
 **Visual:** Actual capture/source-provenance panel with hashes.  
 **Speaking notes:** “These are observed dataset values, not production constants. I preserve the original reports and their checksums. The recorded tool version remains unknown, so some compatibility claims stay blocked.”  
 **Likely examiner question:** What does a checksum prove, and what does it not prove?
@@ -58,12 +59,15 @@ This Markdown document contains exactly 15 slide outlines. It is not a PowerPoin
 **Speaking notes:** “Path 101 is worse by slack but cannot be called congestion-caused. Refusal is a correct engineering outcome when the necessary evidence is absent.”  
 **Likely examiner question:** Does the overlap on Path 226 prove congestion caused its delay?
 
-## Slide 9 — Bounded physical evidence snapshot
+## Slide 9 — LEF-backed physical placement geometry
 
-**Content:** Real DIEAREA 510.555 × 510.555 µm; full placed-origin mode; reported boxes; source inspector; missing core/footprints/routes explicit.  
-**Visual:** Genuine all-origin Canvas screenshot with yellow die outline.  
-**Speaking notes:** “The blue markers are origins, not cell rectangles. Padded viewing bounds are not the die or core. Dashed sequences show reported order, including unclassified clock traversal.”  
-**Likely examiner question:** What additional input is needed to draw verified cell footprints?
+**Content:** DIEAREA 510.555 × 510.555 µm; optional purple LEF SIZE placement boxes; DBU conversion and orientation; exact DEF/LEF source lines; separate origin/footprint associations (54/95 records in this capture).
+
+**Visual:** Live verified geometry toggle and inspector, or labelled recorded geometry acceptance JSON beside genuine DEF/LEF source entries. Existing all-origin screenshots demonstrate origins, not a fabricated footprint-mode screenshot.
+
+**Speaking notes:** “Blue points remain DEF origins. The pinned matching LEF adds placement rectangles; rotations can swap width and height. Positive-area footprint overlap excludes edge-only contact and does not prove congestion caused delay. Core, pins, obstructions and routed wires remain unavailable.”
+
+**Likely examiner question:** Why do N and FS have the same placement extent while E/W swap dimensions, and why is that insufficient to place pins?
 
 ## Slide 10 — Captured QoR and association rankings
 
@@ -89,27 +93,32 @@ This Markdown document contains exactly 15 slide outlines. It is not a PowerPoin
 ## Slide 13 — Verification and security
 
 **Content:** Focused/adverse/full tests; genuine Chromium; actual Windows launcher; payload hashes; protected releases; loopback auth; external AI/native execution disabled.  
-**Visual:** Actual final result table from VERIFICATION.md and a genuine browser screenshot.  
-**Speaking notes:** “Compilation alone is insufficient. The release verdict requires real packaged interaction and preservation checks. Tcl literal safety also does not establish command or loaded-state compatibility, so executable export remains blocked.”  
+**Visual:** Actual Build 7.1 accepted report and package manifest, with the new verification note as an index.
+
+**Speaking notes:** “The accepted records report 964 passing tests, actual Windows CMD/Chrome acceptance and 3,054 protected files unchanged. These were not rerun for this documentation review. Tcl literal safety does not establish command or loaded-state compatibility, so executable export remains blocked.”
+
 **Likely examiner question:** How did you test stale responses and corrupted records?
 
 ## Slide 14 — Performance and limitations
 
-**Content:** Repeated comparable before/after trials; retained outliers; API versus drawing costs; final accepted Canvas result; no fixed FPS claim; missing routed/parasitic/ECO evidence.  
+**Content:** Three trials per side; origin pan/zoom 0.233 → 0.240 s, footprint mode 0.335 s; retained outliers and first-baseline-trial overlap caveat; API versus drawing costs; no speedup/FPS guarantee.
+
 **Visual:** Actual measured median/range table, never fabricated benchmark bars.  
-**Speaking notes:** “I measured before changing the viewer. If a candidate fails its workload or breaks correctness, I do not keep it merely to advertise an improvement. JavaScript heap does not include all GPU/native memory.”  
+**Speaking notes:** “Geometry adds capability and cost. Origin-mode pan/zoom was slightly slower by these medians; no new optimization or worker was retained. Server processing dominated reload cost. Different reload medians do not establish a Canvas speedup, and JS heap excludes GPU/native memory.”
+
 **Likely examiner question:** How do you distinguish a real speedup from host variation?
 
 ## Slide 15 — Contribution and next steps
 
-**Content:** Provenance/identity safety; deterministic grouping/deduplication; honest refusal; reproducible investigation; future compatible library/routing inputs and controlled ECO validation.  
+**Content:** Provenance/identity safety; LEF-backed placement boxes; deterministic grouping/deduplication; honest refusal; future coherent geometry exports, electrical-library/pin/routing inputs and controlled ECO validation.
+
 **Visual:** Four boxes: observe → bind → investigate → validate, with the last clearly future for ECO outcomes.  
 **Speaking notes:** “The contribution is a defensible evidence workflow and educational engineering tool. Future optimization must be authorized, bounded and validated. I can explain both what the system knows and what it cannot prove.”  
 **Likely examiner question:** What is the single most important next prerequisite for safe automated ECOs?
 
 ## Exact three-minute live demonstration running order
 
-Rehearse this 180-second schedule. Click timing is environment-dependent; a slow operation triggers the backup plan instead of unsupported narration. Before the demo, check Node/dependencies/profile, keep the source files intact, confirm port 3000 is available and arrange the browser/launcher windows. Do not reinstall, regenerate a design or start a native flow during the presentation.
+Rehearse this 180-second schedule using `release/offline-local-20261022/build-7.1/launch_chipscope_demo.cmd`. Click timing is environment-dependent; a slow operation triggers the backup plan instead of unsupported narration. Before the demo, check the existing Node 24/dependencies/profile, keep source files intact, confirm port 3000 is available, arrange windows and locate panels. Accepted launcher startups were about 11.4/11.6 seconds, but that is not a deadline guarantee. Do not reinstall, rebuild a release or start a native flow during the presentation. Loading the physical snapshot is required before the geometry option becomes available; do not confuse the legacy footprint-unavailable coverage/export rows with the separate new LEF panel. Restart persistence was accepted separately; the script saves/opens memory without budgeting a restart during the live three minutes.
 
 | Time | Action and exact short narration |
 |---|---|
@@ -118,23 +127,23 @@ Rehearse this 180-second schedule. Click timing is environment-dependent; a slow
 | 0:35–0:55 | Select native path 226 and request its preview. Say: “This −0.5332 ns path has a geometric association, but the routing hypothesis stays INCONCLUSIVE with LOW confidence. Association is not causation.” |
 | 0:55–1:10 | Select native path 101; request its preview. Say: “The worse −1.3749 ns slack does not prove congestion. The required spatial association is unproved, so the investigation is blocked.” |
 | 1:10–1:25 | Open a Graph Explorer stage, occurrence, instance and placement. Say: “Reported visits and canonical physical instances have different identities, with source references at each relationship.” |
-| 1:25–1:50 | Return to path 226; request its preview again while loading verified DEF physical evidence. Switch to all DEF origins and fit. Say: “This is the real die boundary and source origins. The path span is partial because a port gap is retained. These dashed lines are not routed wires.” |
+| 1:25–1:50 | Return to path 226, request its preview and load verified DEF physical evidence. Show the LEF checksum/count, choose “Verified LEF placement boxes + origins,” then all origins and fit. Say: “Purple boxes come from matching LEF SIZE and DEF orientation. Blue origins remain. Footprint overlap is separate and noncausal; dashed lines are not routes.” |
 | 1:50–2:10 | Show QoR core_clock and vclk groups separately; inspect one ranked instance or hotspot without changing the selected path. Say: “Captured-subset slack summaries remain group-scoped. A repeated visit counts once per failing path; ranking is association frequency.” |
 | 2:10–2:30 | Show candidate master consistency and the longest supported hop; download current Markdown. Say: “This master/variant and 369.160 µm hop justify investigation only. No replacement, legal buffer site or improvement is predicted. Downloading sends no second investigation.” |
-| 2:30–2:50 | Save the current preview and open Engineering Memory. Say: “The authenticated historical record survives refresh/restart. A repeat save keeps its original ID and timestamp. This is evidence memory, not autonomous learning.” |
-| 2:50–3:00 | Say: “My contribution is source-grounded engineering investigation with explicit uncertainty. Core, footprints, routed parasitics, validated ECOs and executable Tcl compatibility are not claimed.” Stop the owning launcher with STOP if the panel requests closure. |
+| 2:30–2:50 | Save the current preview and open Engineering Memory. Say: “This authenticated historical record persists; restart recovery was verified separately. Repeated saves keep the original ID and timestamp. Historical exports do not acquire the new LEF rectangles. Memory is not autonomous learning.” |
+| 2:50–3:00 | Say: “My contribution is source-grounded investigation and verified placement geometry with explicit limits. Pins, routed parasitics, validated ECOs and signoff are not claimed.” Type STOP in the owning launcher if closure is requested. |
 
 ## Backup demonstration plan
 
-1. Keep the final accepted Markdown reports, manifest/result summaries and genuine screenshots listed in VERIFICATION.md accessible locally. Test opening them without a network connection before the viva.
+1. Keep `.verification/build7.1-20261022/REPORT.md`, `release-integrity.json`, `packaged-1/acceptance.json`, `packaged-1/geometry-acceptance.json`, `packaged-1/geometry-fallback.json`, both path reports and genuine `packaged-1/all-origins.png` / `memory.png` accessible locally. The new verification note links these existing files. Test opening them offline before the viva. Use recorded rectangle/source JSON for the geometry proof; do not label an origin-only screenshot as a footprint screenshot.
 2. If the browser fails, show those saved artifacts and label them **previously recorded acceptance evidence**, not a live successful run. Show source ranges and the two different outcomes first.
-3. If Build 7 refuses startup, preserve the error and use the frozen Build 6 package only after stopping your own failed launcher. Explicitly state that Build 7-only QoR/candidate screens are then shown from recorded accepted evidence, not from Build 6.
+3. If Build 7.1 refuses startup, preserve the error. An older frozen Build 7 or Build 6 package can be used only after stopping your own failed launcher. Build 7 has no new LEF boxes, and Build 6 also lacks Build 7 QoR/candidate screens; demonstrate these newer features from clearly labelled recorded Build 7.1 evidence instead.
 4. If the capture/profile is unavailable, do not create a new integrity key or edit a saved record. Use the offline diagrams/reports and explain the integrity refusal. Missing evidence is not an excuse to substitute synthetic results.
 5. If a latency spike consumes the schedule, skip optional pan/zoom repetitions or the second download. Preserve the two witness outcomes, identity explanation and limitation statement.
 
 ## Last rehearsal checklist
 
-- Use the exact accepted package/commit in VERIFICATION.md; check the source ranges instead of assuming imported index 226 means native path 226.
+- Use the exact accepted Build 7.1 package/source commit in the current verification note; check source ranges instead of assuming imported index 226 means native path 226.
 - Confirm all requested screenshots are genuine project screens. No decorative mockup should be presented as an experimental result.
 - Memorize the distinction between minimum captured slack and design WNS, and between a subset slack sum and design TNS.
 - Read the two outcome explanations and prepare to explain why a blocked diagnosis is correct.
