@@ -24,8 +24,26 @@ export interface EcoCandidateProfile {
   state:'AVAILABLE'|'PARTIAL'|'UNAVAILABLE';variants:VariantInvestigation[];longHops:LongHopInvestigation[];
   span:PlacementSpan;unresolvedOccurrences:number;replacementCandidates:[];expectedImprovement:null;executable:false;limitations:string[];
 }
-/** Read-only observations and investigation priorities. Compatible libraries,
- * replacement legality and before/after timing are deliberately not invented. */
+/**
+ * Produces read-only ECO investigation observations for an exact selected path
+ * in one source-bound report/view/graph set, with optional verified DEF metadata.
+ * Stale path/stage/occurrence or source-coordinate bindings are refused.
+ *
+ * Canonical instances retain distinct visit identities and source references.
+ * Exact DEF and reported timing-master names yield matched/conflicting/missing
+ * states; lexical family/variant tokens justify investigation only when matched,
+ * never electrical drive, compatible alternatives or replacement legality.
+ *
+ * Up to three longest supported hops use Manhattan instance-origin distance in
+ * micrometers, preserving stage order and unresolved gaps. These are neither
+ * routed connections/pin distances nor guaranteed legal buffering sites. Hotspot
+ * associations retain the existing origin-based graph semantics, not LEF boxes.
+ *
+ * @returns Explicit coverage, variants and geometric priorities with no
+ * replacement candidates, expected improvement or executable action. Independent
+ * candidate observations never upgrade a blocked investigation or prove a fix;
+ * characterized libraries, legality and controlled before/after checks are absent.
+ */
 export function deriveEcoCandidates(reports:readonly ParsedReport[],view:CaptureView,graph:CaptureEvidenceGraph,path:TimingPath,physical:DefPhysicalSnapshot|null):EcoCandidateProfile{
   const bound=bindCaptureAnalysis(reports,view,graph);
   if(!path.id||!view.paths.includes(path)||view.paths.filter(p=>p.id===path.id).length!==1)throw Error('ECO candidates refused: stale selected path.');

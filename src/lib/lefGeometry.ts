@@ -4,9 +4,24 @@ export interface LefMasterGeometry {name:string;width:number;height:number;origi
 export interface LefGeometry {policy:typeof LEF_GEOMETRY_POLICY;technology:'sky130hd';source:{fileName:string;sha256:string};masters:LefMasterGeometry[]}
 const number='[-+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?';
 const sizePattern=new RegExp(`^SIZE\\s+(${number})\\s+BY\\s+(${number})\\s*;$`),originPattern=new RegExp(`^ORIGIN\\s+(${number})\\s+(${number})\\s*;$`);
-/** Bounded line grammar for macro geometry. PIN/PORT/OBS contents are skipped
- * structurally; their SIZE-like text never becomes macro geometry. Unknown
- * nested blocks fail closed. This is not a pin/obstruction LEF reader. */
+/**
+ * Extracts SKY130HD macro placement dimensions from a bounded LEF text subset.
+ *
+ * MACRO SIZE is positive finite width/height in micrometers, not DEF DBU.
+ * Optional ORIGIN and SYMMETRY plus one-based macro/SIZE lines are retained.
+ * Supported PIN/PORT/OBS nesting is skipped structurally so nested geometry
+ * cannot supply a macro SIZE. Missing sizes, malformed supported blocks and
+ * conflicting extracted duplicate definitions throw; identical definitions
+ * retain the first source location. Input/line/master limits bound this reader.
+ *
+ * Source metadata identifies the supplied text but this function does not hash
+ * its bytes. The server must verify the pinned local asset before calling it.
+ * This is not a complete LEF validator or a pin/obstruction/electrical parser.
+ *
+ * @param text - Decoded LEF containing the supported high-density macro names.
+ * @param source - Logical LEF filename and asserted SHA-256 provenance.
+ * @returns Macro geometry with source metadata; absent ORIGIN remains null.
+ */
 export function parseLefGeometry(text:string,source:LefGeometry['source']):LefGeometry {
   if(text.length>8*1024*1024||!source.fileName||!/^[-\w.]+\.lef$/.test(source.fileName)||!/^[a-f0-9]{64}$/.test(source.sha256))throw Error('LEF bounds/source refused.');
   const lines=text.split(/\r?\n/);if(lines.length>200000)throw Error('LEF line bound exceeded.');
@@ -33,6 +48,16 @@ export function parseLefGeometry(text:string,source:LefGeometry['source']):LefGe
   if(macro||stack.length||!masters.size)throw Error('Incomplete/empty LEF library.');
   return {policy:LEF_GEOMETRY_POLICY,technology:'sky130hd',source:{...source},masters:[...masters.values()]};
 }
+/**
+ * Checks the optional geometry payload against the pinned SKY130HD identity and
+ * supported finite-dimension/source-line schema. Duplicate masters are refused.
+ *
+ * This validates metadata and values, not the original LEF bytes or full DEF
+ * coverage. Missing individual DEF masters are handled by footprint derivation;
+ * callers must not turn this check into electrical or placement-legality proof.
+ *
+ * @throws If the library identity or a supported geometry invariant mismatches.
+ */
 export function validateLefGeometry(value:LefGeometry):void {
   if(value.policy!==LEF_GEOMETRY_POLICY||value.technology!=='sky130hd'||value.source.sha256!==SKY130HD_LEF_SHA256||value.source.fileName!=='sky130_fd_sc_hd_merged.lef'||!Array.isArray(value.masters)||value.masters.length>4096||!value.masters.length)throw Error('LEF source identity refused.');
   const names=new Set<string>();for(const m of value.masters){if(!/^sky130_(?:fd|ef)_sc_hd__[A-Za-z0-9_]+$/.test(m.name)||names.has(m.name)||![m.width,m.height].every(v=>Number.isFinite(v)&&v>0&&v<1e6)||!Number.isSafeInteger(m.sourceLine)||m.sourceLine<1||!Number.isSafeInteger(m.sizeLine)||m.sizeLine<=m.sourceLine||(m.origin!==null&&(!Array.isArray(m.origin)||m.origin.length!==2||!m.origin.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)))||!Array.isArray(m.symmetry)||m.symmetry.some(s=>!['X','Y','R90'].includes(s)))throw Error('LEF master geometry refused.');names.add(m.name);}

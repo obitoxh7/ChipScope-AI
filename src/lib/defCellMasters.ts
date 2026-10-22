@@ -31,8 +31,22 @@ export function cellNameTokens(master:string):CellNameTokens {
   return match?{state:'NAME_PATTERN_ONLY',family:match[1],variant:match[2]}:{state:'UNSUPPORTED',family:null,variant:null};
 }
 
-/** Additive single-line COMPONENTS grammar matching the supported saved DEF
- * placement subset. Ambiguous associations are withheld, never overwritten. */
+/**
+ * Extracts instance-to-master associations from supported single-line placed
+ * DEF COMPONENTS records without changing the saved placement representation.
+ *
+ * Coordinates remain safe-integer DEF DBU; conversion and oriented box geometry
+ * belong to later projections. Original orientation/status tokens and one-based
+ * source lines are retained. Recognized orientations report parser support, not
+ * row/site legality. No cell dimensions or characterized drive are inferred.
+ *
+ * Duplicate instance identities are removed from usable associations rather
+ * than overwritten. UNPLACED records supply no placed master entry; malformed
+ * records, unsupported orientations and section/count inconsistencies produce
+ * explicit partial/rejected reasons while retaining supported observations.
+ *
+ * @returns Placed master entries, distinct master names and ambiguity coverage.
+ */
 export function parseDefCellMasters(text:string):DefCellMasterEvidence {
   const lines=text.split(/\r?\n/),instances=new Map<string,DefCellMaster>(),seen=new Set<string>(),ambiguous=new Set<string>(),reasons:string[]=[];
   let inside=false,sections=0,closed=0,declared:number|null=null,records=0;

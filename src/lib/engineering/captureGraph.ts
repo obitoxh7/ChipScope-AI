@@ -12,8 +12,26 @@ export interface CaptureEvidenceGraph extends EvidenceGraph {
   pathNodes: Record<string,string>;
 }
 
-/** Reuses the already computed capture projection and batch spatial findings.
- * This is a read-only view of server-ingested evidence, never authorization. */
+/**
+ * Builds a deterministic, source-bearing graph from saved capture reports and
+ * their existing spatial projection; this browser view grants no execution or
+ * storage authority and does not authenticate raw file bytes itself.
+ *
+ * Report role/checksum/context bindings and exact path object identities must
+ * match. Capture-bound keys distinguish a path's reported pin stages, consecutive
+ * same-instance occurrences and canonical physical instances. Later revisits
+ * remain separate occurrences; ports break occurrence ordering. Unresolved
+ * identities receive no invented instance/placement edges.
+ *
+ * Placements retain both DBU and micrometers with DEF provenance. Origin-in-box
+ * edges use inclusive micron bounds, not optional LEF footprint intersections.
+ * Stage sources remain path ranges, not fabricated individual timing-row lines;
+ * clock/data classification and causation remain unverified. Derived edges keep
+ * method/version metadata and do not prove routed connectivity or timing cause.
+ *
+ * @returns Graph nodes/edges plus the saved-path-to-graph-node lookup.
+ * @throws On stale paths, ambiguous report roles or source/context mismatches.
+ */
 export function buildCaptureGraph(reports: readonly ParsedReport[], view: View): CaptureEvidenceGraph {
   const capture=view.capture, first=reports[0], context=first && contextForReport(first);
   if(!first || !context?.complete || !reports.every(r=>r.captureProvenance===capture || JSON.stringify(r.captureProvenance)===JSON.stringify(capture)))throw Error('Graph refused: capture binding mismatch.');

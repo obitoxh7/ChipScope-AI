@@ -22,6 +22,26 @@ export function placedFootprint(cell:DefCellMaster,master:LefMasterGeometry|unde
 }
 export interface PhysicalFootprint {instanceId:string;masterName:string;orientation:string;locationDbu:[number,number];bboxMicrons:Rectangle;defLine:number;lefLine:number;lefSizeLine:number}
 export interface FootprintProjection {policy:'LEF_DEF_PLACEMENT_BOX_V1';binding:DefPhysicalSnapshot['binding'];footprints:PhysicalFootprint[];unsupported:{instanceId:string;reason:string}[];associations:{instanceId:string;hotspotId:string;relationship:typeof ORIGIN_RELATION|typeof FOOTPRINT_RELATION;causation:'UNVERIFIED'}[]}
+/**
+ * Derives optional LEF placement boxes and two separate noncausal associations
+ * for a source-bound physical snapshot and its matching saved report set.
+ *
+ * Exact DEF master names select LEF SIZE dimensions in micrometers. Placement
+ * DBU, orientation and DEF/LEF lines are retained; DBU converts using the
+ * snapshot's units. N/S/FN/FS preserve width/height; E/W/FE/FW swap them around
+ * the DEF lower-left placement location. No pin or routed-wire shape is derived.
+ *
+ * Missing masters/library or unsupported geometry produce explicit unsupported
+ * instance entries. With known units, origin associations remain independent:
+ * INSTANCE_ORIGIN_IN_HOTSPOT includes boundary points, whereas footprint overlap
+ * requires positive area. One instance can associate with several markers.
+ * These records do not replace graph/QoR relationships or investigation verdicts.
+ *
+ * @param snapshot - Validated-capture selection, DEF metadata and optional LEF.
+ * @param reports - Matching reports used to validate binding and marker context.
+ * @returns Micron boxes, unsupported instances and provenance-bound associations.
+ * @throws If source/context/snapshot invariants do not match the saved reports.
+ */
 export function derivePhysicalFootprints(snapshot:DefPhysicalSnapshot,reports:readonly ParsedReport[]):FootprintProjection {
   validatePhysicalSnapshot(snapshot,reports);const result:FootprintProjection={policy:'LEF_DEF_PLACEMENT_BOX_V1',binding:{...snapshot.binding},footprints:[],unsupported:[],associations:[]};
   const masters=new Map(snapshot.lefGeometry?.masters.map(m=>[m.name,m])||[]),dbu=snapshot.geometry.dbuPerMicron;

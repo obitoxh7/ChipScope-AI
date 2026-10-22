@@ -44,9 +44,23 @@ const source = (fileName: string, line: number, excerpt: string, method: Spatial
 const isFiniteNumber = (value: number): boolean => Number.isFinite(value);
 
 /**
- * Parses the small, authoritative subset required for spatial association:
- * a single DEF DBU declaration and COMPONENTS placement records.  It does
- * not infer placement from pins, endpoints, ordering, or drawing data.
+ * Reads placement origins from the supported single-line DEF COMPONENTS subset.
+ *
+ * A single positive, safe-integer UNITS DISTANCE MICRONS declaration supplies
+ * DBU per micrometer. Each supported PLACED/FIXED/COVER record retains integer
+ * DBU, divided micron coordinates and its one-based source line/excerpt.
+ * UNPLACED names are retained separately without invented coordinates.
+ * Missing units withhold placements; malformed/duplicate rows add issues and
+ * can leave partial evidence. This is not a general DEF completeness checker.
+ *
+ * The supplied context is normalized here; cross-report compatibility is
+ * checked by the correlation layer. Origins are not pins, LEF cell extents or
+ * routed geometry and are never inferred from endpoints or drawing data.
+ *
+ * @param content - Original DEF text in the supported placement grammar.
+ * @param fileName - Logical label attached to placement provenance.
+ * @param context - Claimed capture context retained for later comparison.
+ * @returns Explicit evidence state, source origins, unplaced names and issues.
  */
 export function parseDefPlacementEvidence(content: string, fileName: string, context: SpatialEvidenceContext): DefPlacementEvidence {
   const evidenceContext = contextForAssertion(context);
@@ -200,8 +214,20 @@ export function correlateTimingPlacementCongestionBatch(
 }
 
 /**
- * Geometric co-location only. A supported result says neither that congestion
- * caused timing degradation nor that an ECO will repair either condition.
+ * Correlates reported timing instances with observed placement origins and
+ * congestion boxes, all expressed in micrometers after source-unit conversion.
+ *
+ * Complete comparable contexts and observed nonempty geometry are required.
+ * In-path pin names must all resolve unambiguously to supported placed objects;
+ * missing identities or geometry yield insufficient evidence, while different
+ * complete contexts yield BLOCKED_CONTEXT. Boundary points count as inside.
+ *
+ * This existing relationship uses origins, not optional LEF footprint overlap.
+ * A supported finding is geometric co-location only, not a timing mechanism,
+ * routing-utilization measurement or proof that an ECO will repair anything.
+ *
+ * @returns Deduplicated matching instances/hotspots and provenance-bearing
+ * identity resolutions, or an explicit refusal with reasons.
  */
 export function correlateTimingPlacementCongestion(
   timing: TimingSpatialEvidence,

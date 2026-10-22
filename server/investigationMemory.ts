@@ -6,9 +6,29 @@ import type { ReportIngestionService } from './ingestion';
 import type { Phase5HypothesisEvidence } from './phase5Evidence';
 import { InvestigationStore, investigationRecordId } from './investigationStore';
 
+/**
+ * Archives server-reconstructed investigations under an authenticated caller's
+ * owner scope. Saved records bind capture, path source range and algorithm
+ * versions; they are historical evidence, not learned or validated ECO outcomes.
+ *
+ * The injected report/preview services supply trusted reconstruction, the store
+ * supplies authenticated persistence and the clock supplies record timestamps.
+ * API authentication belongs to route middleware, not this service itself.
+ */
 export class InvestigationMemoryService {
   constructor(private readonly reports:ReportIngestionService,private readonly previews:Phase5HypothesisEvidence,
     private readonly store:()=>InvestigationStore,private readonly now=()=>new Date().toISOString()){}
+  /**
+   * Resolves identifier-only selection against the owner's saved reports before
+   * persisting a RESOLVED preview. Caller-supplied verdicts are not material for
+   * history. Slack is the reported canonical nanosecond value or null, and source
+   * lines remain one-based timing-report ranges; no live geometry is backfilled.
+   *
+   * validatedOutcome stays null. Content-derived identity excludes creation time,
+   * allowing the store to return an existing record with its first timestamp.
+   * @returns The stored record and duplicate flag, not an execution receipt.
+   * @throws If trusted preview reconstruction or authenticated storage fails.
+   */
   async save(owner:string,selection:unknown){
     const records=await this.reports.list(owner,100),result=this.previews.previewSaved(owner,selection,records);
     if(result.status!=='RESOLVED'||!result.binding||!result.preview)throw Error('Trusted investigation evidence unavailable.');

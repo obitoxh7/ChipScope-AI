@@ -39,12 +39,39 @@ export function capturedPathGroup(path:TimingPath):string|null{
   const values=path.provenance?.excerpt.split(/\r?\n/).flatMap(line=>{const m=line.match(/^\s*Path Group:\s*(\S.*?)\s*$/);return m?[m[1]]:[];})||[];
   return values.length===1&&values[0]===path.group?values[0]:null;
 }
+/**
+ * Refines the parser's scope using explicit endpoint recovery/removal or
+ * clock-gating text, so max-type reports are not all labelled ordinary setup.
+ * A gating descriptor wins; one recovery/removal match is accepted, multiple
+ * such matches yield unknown, otherwise provenance scope is retained or unknown.
+ * This does not infer clock-domain equivalence from pin or cell names.
+ */
 export function capturedAnalysisScope(path:TimingPath):CapturedQorGroup['scope']{
   const source=path.provenance?.excerpt||'',checks=[...source.matchAll(/^Endpoint:.*\((recovery|removal) check\b/gm)].map(m=>m[1]);
   if(/^Endpoint:.*\(.*clock gating-check end-point\b/m.test(source))return 'clock_gating';
   if(checks.length===1)return checks[0] as 'recovery'|'removal';
   return checks.length?'unknown':path.provenance?.timingScope||'unknown';
 }
+/**
+ * Computes captured-subset QoR and association ranks for one bound report/view/
+ * graph set. bindCaptureAnalysis rejects stale source, identity or geometry data.
+ *
+ * Only finite canonical nanosecond slacks enter minima and compensated negative
+ * sums. Literal source group names and supported check scopes stay separate;
+ * unclassified/absent measurements are withheld. A capture-wide scalar is
+ * exposed only for one named setup group, with coverage state retained. These
+ * path-list statistics are not authoritative design WNS/TNS or timing closure.
+ *
+ * Each canonical instance counts once per distinct negative-slack path despite
+ * repeated pins/visits. Instance ordering uses count, worst slack and identity;
+ * region ordering uses path count, visited instances and hotspot ID. Region
+ * coverage separately counts unambiguous placed origins inside inclusive micron
+ * boxes. Optional LEF footprint overlap does not alter these existing ranks.
+ *
+ * @returns Group coverage, source-bearing ranks and explicit limitations.
+ * Association frequency/slack sums do not measure instance delay, routing demand,
+ * severity, layer or physical timing causality; clock traversal can be included.
+ */
 export function profileCapture(reports:readonly ParsedReport[],view:CaptureView,graph:CaptureEvidenceGraph):CaptureProfile{
   const bound=bindCaptureAnalysis(reports,view,graph),paths=[...view.paths].sort((a,b)=>compare(a.id!,b.id!));
   const grouped=new Map<string,{name:string|null;scope:CapturedQorGroup['scope'];paths:TimingPath[]}>();

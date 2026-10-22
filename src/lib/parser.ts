@@ -628,6 +628,27 @@ export function semanticallyExtractMetrics(
 // UNIVERSAL REPORT PARSING PIPELINE
 // ==================================================
 
+/**
+ * Extracts legacy timing summary fields and source-bearing captured path rows.
+ *
+ * Path blocks come from observed report text. Supported time values normalize
+ * to nanoseconds using an explicit unit or the declaration active at that
+ * measurement; unitless values otherwise use defaultTimeUnit. Missing, invalid
+ * or contradictory slack stays unavailable with UNKNOWN status, never zero.
+ * Paths receive provisional IDs and are sorted by slack; their array positions
+ * are not native report identities or authenticated saved-report IDs.
+ *
+ * Reported pin rows may include clock traversal. They do not establish active
+ * cell/net delay contributions, congestion causality or design-wide WNS/TNS.
+ * Caught parsing failures append diagnostics and can return partial/default
+ * metrics; source authentication and authoritative summary policy live upstream.
+ *
+ * @param content - Report text containing supported summary/path grammars.
+ * @param logs - Caller-owned diagnostic array, appended to during parsing.
+ * @param fileName - Logical source label retained on each extracted path.
+ * @param defaultTimeUnit - Fallback for measurements without a unit declaration.
+ * @returns Timing fields, negative-slack critical paths and all parsed paths.
+ */
 export function parseTimingReport(content: string, logs: string[], fileName: string = "Unavailable", defaultTimeUnit: 'ps' | 'ns' | 'us' = 'ns') {
   logs.push("[DEBUG] Initiating deep timing block parsing algorithms...");
 

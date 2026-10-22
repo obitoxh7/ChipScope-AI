@@ -39,7 +39,23 @@ export function parseDefDieGeometry(text:string):DefDieGeometry {
   return {...result,state:'AVAILABLE',die:{bboxDbu:bbox,bboxMicrons:bbox.map(v=>v/dbu) as typeof bbox,sourceLine:declarations[0].line},reasons:[]};
 }
 
-/** The API's additive evidence must match the currently loaded saved report. */
+/**
+ * Binds additive DEF/optional LEF metadata to the currently loaded placement
+ * report, capture manifest, artifact checksum and ingestion context identity.
+ *
+ * Available die coordinates must be safe-integer DBU with exact micron values
+ * obtained by dividing by the declared units. Master entries must match saved
+ * instance coordinates/source lines and supported metadata invariants. Optional
+ * LEF is schema/identity checked; a missing individual master does not invalidate
+ * accepted origin evidence and instead withholds that later footprint.
+ *
+ * This compares supplied metadata with saved evidence, not raw artifact bytes;
+ * server capture verification supplies that trust boundary. It never migrates
+ * saved reports or supplies missing core, pin, wire or electrical geometry.
+ *
+ * @returns The same snapshot object after validation; no enrichment is invented.
+ * @throws If a source binding, coordinate conversion or supported schema fails.
+ */
 export function validatePhysicalSnapshot(snapshot:DefPhysicalSnapshot,reports:readonly ParsedReport[]):DefPhysicalSnapshot {
   const placement=reports.find(r=>r.spatialEvidence?.kind==='placement'),capture=placement?.captureProvenance,b=snapshot?.binding,g=snapshot?.geometry;
   if(!placement||!capture||snapshot.schemaVersion!==1||snapshot.policy!==DEF_PHYSICAL_POLICY||!b||!g

@@ -37,6 +37,14 @@ function validate(record:InvestigationRecord,owner:string){
 export class InvestigationStore {
   private readonly root:string;
   private readonly key:Buffer;
+  /**
+   * Opens a private local investigation partition and its fixed-length integrity
+   * key. A new partition creates a key; an existing partition with a missing or
+   * invalid key is refused rather than silently assigned a new history identity.
+   * The directory and regular-file checks are part of the storage boundary.
+   * @param root - Server-selected store directory, separate from saved reports.
+   * @throws InvestigationStorageError when the partition/key cannot be trusted.
+   */
   constructor(root:string){this.root=resolve(root);try{
     const creating=!fs.existsSync(this.root);privateReportDirectory(this.root,creating);
     const key=join(this.root,'integrity.key');if(creating)fs.writeFileSync(key,randomBytes(32),{flag:'wx',mode:0o600});
@@ -63,7 +71,26 @@ export class InvestigationStore {
     const mac=createHmac('sha256',this.key).update(e.payload).digest();if(!timingSafeEqual(mac,Buffer.from(e.mac,'hex')))throw new InvestigationStorageError();
     const record=JSON.parse(e.payload);validate(record,owner);if(file!==join(this.ownerDir(owner),record.id+'.json'))throw new InvestigationStorageError();return record as InvestigationRecord;
   }
+  /**
+   * Reads and authenticates every record in one owner partition before returning
+   * newest-first history with stable ID tie-breaking. HMAC, schema/source bindings,
+   * file identity and quotas must pass; one invalid/pending record withholds the
+   * collection instead of masquerading as an empty successful history.
+   * Authentication protects integrity, not encryption or physical correctness.
+   */
   list(owner:string){try{return this.files(owner).map(f=>this.decode(f,owner)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id));}catch(error){throw new InvestigationStorageError(error);}}
+  /**
+   * Stores a validated immutable investigation within existing byte/count quotas.
+   * A duplicate content ID returns the authenticated original, preserving its
+   * first creation time. Validated outcomes remain absent under this schema;
+   * persistence does not turn a hypothesis into a measured optimization result.
+   *
+   * New records use an HMAC envelope, exclusive pending file, flush, rename and
+   * readback verification. Interrupted pending writes cause later reads to fail
+   * closed; this single-backend protocol is not a multi-process transaction store.
+   * @returns The original/new record and whether it was already present.
+   * @throws InvestigationStorageError on invalid evidence, storage or integrity.
+   */
   put(record:InvestigationRecord){try{
     validate(record,record.ownerId);const current=this.list(record.ownerId),existing=current.find(r=>r.id===record.id);if(existing)return {record:existing,duplicate:true};
     const payload=JSON.stringify(record),bytes=Buffer.from(JSON.stringify({version:1,payload,mac:createHmac('sha256',this.key).update(payload).digest('hex')}));
