@@ -137,7 +137,7 @@ export function evidenceMarkdown(input: EvidenceMarkdownInput): string {
     const names=new Set(span.hops.flatMap(h=>[h.from,h.to]));
     const cells=snapshot?.cellMasters?.instances.filter(c=>names.has(c.instanceName))||[];
     if(!cells.length)lines.push('UNAVAILABLE: no compatible master associations loaded for these visits.');
-    for(const cell of cells.slice(0,100))lines.push(`- ${markdownText(cell.instanceName)}: ${markdownText(cell.masterName)}; origin (${cell.locationDbu.join(', ')}) DBU; orientation ${markdownText(cell.orientationToken)} (${markdownText(cell.orientationState)}); source line ${cell.sourceLine}; naming ${markdownText(cell.naming.state)}, family ${markdownText(cell.naming.family)}, variant ${markdownText(cell.naming.variant)}. Electrical drive and dimensions unavailable.`);
+    for(const cell of cells.slice(0,100))lines.push(`- ${markdownText(cell.instanceName)}: ${markdownText(cell.masterName)}; origin (${cell.locationDbu.join(', ')}) DBU; orientation ${markdownText(cell.orientationToken)} (${markdownText(cell.orientationState)}); source line ${cell.sourceLine}; naming ${markdownText(cell.naming.state)}, family ${markdownText(cell.naming.family)}, variant ${markdownText(cell.naming.variant)}. Electrical drive unavailable; dimensions and footprints not included in this export.`);
     if(cells.length>100)lines.push('Additional master associations omitted at the 100-instance export bound.');
   }
   lines.push('', '## Controlled actions', '',row('Diagnostic TCL',diagnosticTcl.state),markdownText(diagnosticTcl.reason));

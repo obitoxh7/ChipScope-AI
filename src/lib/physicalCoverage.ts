@@ -13,7 +13,7 @@ export function physicalCoverage(view:NonNullable<ReturnType<typeof importedSpat
     {domain:'Die boundary',state:die?.state||'UNAVAILABLE',count:die?.die?1:null,evidence:die?.state==='AVAILABLE'?'SOURCE_OBSERVATION':'UNAVAILABLE',detail:die?.die?'Verified rectangular DEF DIEAREA, distinct from core and padded view bounds.':'Load compatible source-backed DEF evidence.'},
     unavailable('Core boundary','No independently verified core-boundary contract is present.'),
     {domain:'Cell master identities',state:masters?.state||'UNAVAILABLE',count:masters?.instances.length||null,evidence:masters?.instances.length?'SOURCE_OBSERVATION':'UNAVAILABLE',detail:masters?`${masters.instances.length} supported instance/master associations; ${masters.distinctMasters.length} distinct masters. Name tokens do not establish electrical drive.`:'Load compatible DEF master evidence.'},
-    unavailable('Physical cell footprints','No compatible master dimensions or pin geometry in this projection.'),
+    unavailable('Physical cell footprints','Footprint coverage is not assessed by this matrix or its Markdown export. Physical Explorer can show separate LEF-derived placement boxes when compatible evidence is loaded; pin and obstruction geometry remain unavailable.'),
     unavailable('Routed-wire geometry','Placement origins and report-order overlays do not establish routed wires.'),
     unavailable('Extracted SPEF parasitics','No parsed source-backed SPEF contract in this capture projection.'),
     unavailable('Cell/net delay split','Reported pin increments do not classify active cell/net contributions.'),
