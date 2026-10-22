@@ -22,6 +22,7 @@ import { TclExecutionConsole } from "./TclExecutionConsole";
 import type { PlacementSequence } from '../lib/capturePresentation';
 import type { DefDieGeometry } from '../lib/defPhysicalSnapshot';
 import type { DefCellMasterEvidence } from '../lib/defCellMasters';
+import { MinimapBackground } from '../lib/minimapBackground';
 
 export interface PhysicalExplorerProps {
   readOnly?: boolean;
@@ -130,6 +131,15 @@ export function PhysicalExplorer({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const minimapCanvasRef = useRef<HTMLCanvasElement>(null);
+  const minimapBackground=useRef<MinimapBackground|null>(null);
+  if(!minimapBackground.current)minimapBackground.current=new MinimapBackground();
+  const [viewportVersion,setViewportVersion]=useState(0);
+  useEffect(()=>{
+    const element=containerRef.current;if(!element)return;let previous='',query:MediaQueryList|null=null;
+    const resize=()=>{const rect=element.getBoundingClientRect(),key=`${rect.width}:${rect.height}:${window.devicePixelRatio||1}`;if(key===previous)return;previous=key;setViewportVersion(v=>v+1);query?.removeEventListener('change',resize);query=window.matchMedia?.(`(resolution: ${window.devicePixelRatio||1}dppx)`)||null;query?.addEventListener('change',resize);};
+    const observer=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;observer?.observe(element);window.addEventListener('resize',resize);resize();
+    return()=>{observer?.disconnect();window.removeEventListener('resize',resize);query?.removeEventListener('change',resize);};
+  },[]);
 
   const selectedCoords = useMemo(() => {
     if (selectedHotspotIds !== undefined) {
@@ -452,7 +462,7 @@ export function PhysicalExplorer({
     ctx.fillRect(0, 0, 20, 20);
     ctx.restore();
 
-  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds,dieGeometry,originCloud,selectedIds,relatedIds]);
+  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds,dieGeometry,originCloud,selectedIds,relatedIds,viewportVersion]);
 
   // Minimap Rendering
   useEffect(() => {
@@ -469,28 +479,17 @@ export function PhysicalExplorer({
     
     const cx = (canvas.width - (bounds.width + 100) * mapScale) / 2;
     const cy = (canvas.height - (bounds.height + 100) * mapScale) / 2;
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(mapScale, mapScale);
-    ctx.translate(-(bounds.minX - 50), -(bounds.minY - 50));
-
-    // Padded view extent for minimap navigation; not a physical core boundary.
-    ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 2 / mapScale;
-    ctx.fillRect(bounds.minX, bounds.minY, bounds.width, bounds.height);
-    ctx.strokeRect(bounds.minX, bounds.minY, bounds.width, bounds.height);
-
-    // Draw Density (Simple representation)
-    ctx.fillStyle = "rgba(6, 182, 212, 0.4)";
-    for (const c of realCoordinates) {
-      if (c.point) {
-        ctx.fillRect(c.point[0] - 10, c.point[1] - 10, 20, 20);
-      } else if (c.bbox) {
-        ctx.fillRect(c.bbox[0], c.bbox[1], c.bbox[2] - c.bbox[0], c.bbox[3] - c.bbox[1]);
-      }
-    }
+    const drawBackground=(background:CanvasRenderingContext2D)=>{
+      background.save();background.translate(cx,cy);background.scale(mapScale,mapScale);background.translate(-(bounds.minX-50),-(bounds.minY-50));
+      // Padded view extent/density markers, never core or cell footprints.
+      background.fillStyle='rgba(15, 23, 42, 0.8)';background.strokeStyle='#475569';background.lineWidth=2/mapScale;
+      background.fillRect(bounds.minX,bounds.minY,bounds.width,bounds.height);background.strokeRect(bounds.minX,bounds.minY,bounds.width,bounds.height);
+      background.fillStyle='rgba(6, 182, 212, 0.4)';
+      for(const c of realCoordinates){if(c.point)background.fillRect(c.point[0]-10,c.point[1]-10,20,20);else if(c.bbox)background.fillRect(c.bbox[0],c.bbox[1],c.bbox[2]-c.bbox[0],c.bbox[3]-c.bbox[1]);}
+      background.restore();
+    };
+    if(!minimapBackground.current!.paint(ctx,{coordinates:realCoordinates,bounds,width:canvas.width,height:canvas.height,dpr:window.devicePixelRatio||1},drawBackground))drawBackground(ctx);
+    ctx.save();ctx.translate(cx,cy);ctx.scale(mapScale,mapScale);ctx.translate(-(bounds.minX-50),-(bounds.minY-50));
 
     // Draw Viewport Rect
     if (containerRef.current) {
@@ -508,7 +507,7 @@ export function PhysicalExplorer({
     }
     
     ctx.restore();
-  }, [transform, bounds, realCoordinates, hasCoords]);
+  }, [transform, bounds, realCoordinates, hasCoords,viewportVersion]);
 
 
   const getCanvasPoint = (e: React.PointerEvent | React.MouseEvent | WheelEvent) => {
