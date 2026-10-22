@@ -23,6 +23,7 @@ import type { PlacementSequence } from '../lib/capturePresentation';
 import type { DefDieGeometry } from '../lib/defPhysicalSnapshot';
 import type { DefCellMasterEvidence } from '../lib/defCellMasters';
 import { MinimapBackground } from '../lib/minimapBackground';
+import type { FootprintProjection } from '../lib/physicalFootprints';
 
 export interface PhysicalExplorerProps {
   readOnly?: boolean;
@@ -30,6 +31,7 @@ export interface PhysicalExplorerProps {
   dieGeometry?:DefDieGeometry;
   originCloud?:boolean;
   cellMasters?:DefCellMasterEvidence;
+  footprints?:FootprintProjection;
   coordinates: HotspotCoordinate[];
   onAction: (prompt: string) => void;
   selectedHotspotIds?: string[];
@@ -71,7 +73,12 @@ export function PhysicalExplorer({
   dieGeometry,
   originCloud=false,
   cellMasters,
+  footprints,
 }: PhysicalExplorerProps) {
+  const [geometryMode,setGeometryMode]=useState('origins');
+  const footprintById=useMemo(()=>new globalThis.Map(footprints?.footprints.map(f=>[f.instanceId,f])||[]),[footprints]);
+  const footprintMode=geometryMode==='footprints'&&footprintById.size>0;
+  useEffect(()=>setGeometryMode('origins'),[footprints?.binding.captureId,footprints?.binding.manifestSha256,footprints?.binding.placementArtifactSha256]);
   const [searchTerm, setSearchTerm] = useState("");
   const [localSelectedCoords, setLocalSelectedCoords] = useState<HotspotCoordinate[]>([]);
   const [hoveredCoordId, setHoveredCoordId] = useState<string | null>(null);
@@ -324,6 +331,7 @@ export function PhysicalExplorer({
     }
 
     // Virtualized Object Rendering
+    if(footprintMode&&activeLayers.placement){ctx.fillStyle='#818cf8';ctx.globalAlpha=0.55;ctx.beginPath();for(const c of realCoordinates){const f=footprintById.get(c.id||'');if(!f)continue;const b=f.bboxMicrons;if(b[2]<viewportMinX||b[0]>viewportMaxX||b[3]<viewportMinY||b[1]>viewportMaxY)continue;ctx.rect(b[0],b[1],b[2]-b[0],b[3]-b[1]);}ctx.fill();ctx.globalAlpha=1;}
     if(originCloud&&activeLayers.placement){
       ctx.fillStyle='#3b82f6';ctx.globalAlpha=0.65;ctx.beginPath();const size=2/transform.scale;
       for(const c of realCoordinates)if(c.type==='PLACEMENT'&&c.point&&c.point[0]>=viewportMinX&&c.point[0]<=viewportMaxX&&c.point[1]>=viewportMinY&&c.point[1]<=viewportMaxY)
@@ -462,7 +470,7 @@ export function PhysicalExplorer({
     ctx.fillRect(0, 0, 20, 20);
     ctx.restore();
 
-  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds,dieGeometry,originCloud,selectedIds,relatedIds,viewportVersion]);
+  }, [transform, activeLayers, realCoordinates, selectedCoords, hoveredCoordId, selectedPathId, pathSequence, isSelecting, selectionBox, bounds,dieGeometry,originCloud,selectedIds,relatedIds,viewportVersion,footprintMode,footprintById]);
 
   // Minimap Rendering
   useEffect(() => {
@@ -629,6 +637,8 @@ export function PhysicalExplorer({
 
   return (
     <div className="space-y-4">
+      <label className="block text-sm">Placement representation <select data-testid="geometry-mode" value={footprintMode?'footprints':'origins'} onChange={e=>setGeometryMode(e.target.value)} className="bg-slate-900 p-2"><option value="origins">Reported origins</option><option value="footprints" disabled={!footprintById.size}>Verified LEF placement boxes + origins</option></select></label>
+      <p data-testid="footprint-mode" className="text-xs">{footprintMode?'Source-backed LEF SIZE placement boxes in purple; blue markers retain DEF origins.':'Origin-only representation. Verified boxes are optional.'} Cyan flylines illustrate reported stage order; pin locations, routed wires and obstruction shapes are unavailable. Hit testing selects reported origins and marker boxes.</p>
       {/* Visual Canvas Engine */}
       <div className="w-full relative h-[500px] bg-[#030711] rounded-xl border border-slate-800 overflow-hidden select-none flex flex-col font-mono">
         
@@ -930,7 +940,8 @@ export function PhysicalExplorer({
                     <p>Exact instance: {mastersByInstance.get(sc.id!)!.instanceName}</p><p>Exact DEF cell master: {mastersByInstance.get(sc.id!)!.masterName}</p>
                     <p>Reported orientation: {mastersByInstance.get(sc.id!)!.orientationToken} ({mastersByInstance.get(sc.id!)!.orientationState}); placement status: {mastersByInstance.get(sc.id!)!.placementStatus}.</p>
                     <p>Family token: {mastersByInstance.get(sc.id!)!.naming.family??'Unknown'}; naming-variant token: {mastersByInstance.get(sc.id!)!.naming.variant??'Unknown'} ({mastersByInstance.get(sc.id!)!.naming.state}).</p>
-                    <p>DEF source line {mastersByInstance.get(sc.id!)!.sourceLine}; original DBU {mastersByInstance.get(sc.id!)!.locationDbu.join(', ')}. Electrical drive, characterized delay and cell dimensions: unavailable.</p>
+                    <p>DEF source line {mastersByInstance.get(sc.id!)!.sourceLine}; original DBU {mastersByInstance.get(sc.id!)!.locationDbu.join(', ')}. Electrical drive and characterized delay: unavailable.</p>
+                    {footprintById.has(sc.id!)?<p data-testid="footprint-inspector">Verified placement bbox (µm): {footprintById.get(sc.id!)!.bboxMicrons.join(', ')}; LEF macro line {footprintById.get(sc.id!)!.lefLine}, SIZE line {footprintById.get(sc.id!)!.lefSizeLine}. Placement box excludes pin and obstruction geometry.</p>:<p>Physical cell dimensions unsupported or unavailable.</p>}
                   </section>}
                   {sc.recommendedEco && (
                     <div className="bg-slate-900 border border-slate-800 rounded p-2.5 shadow-sm">

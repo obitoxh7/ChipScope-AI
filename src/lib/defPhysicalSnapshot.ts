@@ -1,5 +1,6 @@
 import type { ParsedReport } from '../types';
 import { cellNameTokens, DEF_CELL_MASTER_POLICY, type DefCellMasterEvidence } from './defCellMasters';
+import { validateLefGeometry, type LefGeometry } from './lefGeometry';
 
 export const DEF_PHYSICAL_POLICY='DEF_PHYSICAL_SNAPSHOT_V1' as const;
 export interface DefDieGeometry {
@@ -16,6 +17,7 @@ export interface DefPhysicalSnapshot {
   fileName:string;
   geometry:DefDieGeometry;
   cellMasters?:DefCellMasterEvidence;
+  lefGeometry?:LefGeometry;
 }
 
 /** Separate additive parser. Does not change existing saved report evidence.
@@ -53,5 +55,8 @@ export function validatePhysicalSnapshot(snapshot:DefPhysicalSnapshot,reports:re
     for(const cell of m.instances){const p=placed.get(cell.instanceName);if(!p||seen.has(cell.instanceName)||!cell.masterName||/\s/.test(cell.masterName)||cell.sourceLine!==p.provenance.line||cell.locationDbu.length!==2||cell.locationDbu.some((v,i)=>v!==p.locationDbu[i])||!['PLACED','FIXED','COVER'].includes(cell.placementStatus)||JSON.stringify(cell.naming)!==JSON.stringify(cellNameTokens(cell.masterName))||cell.orientationState!==(['N','S','E','W','FN','FS','FE','FW'].includes(cell.orientationToken)?'REPORTED_SUPPORTED':'UNSUPPORTED'))throw Error('Physical snapshot refused: master identity/provenance mismatch.');seen.add(cell.instanceName);}
     if(JSON.stringify(m.distinctMasters)!==JSON.stringify([...new Set(m.instances.map(c=>c.masterName))].sort())||(m.state==='AVAILABLE'&&(m.instances.length!==placed.size||m.ambiguousInstances.length||m.reasons.length)))throw Error('Physical snapshot refused: master coverage mismatch.');
   }
+  // A valid library may lack an individual master. Keep the accepted origin
+  // evidence readable; the additive footprint projection withholds that box.
+  if(snapshot.lefGeometry)validateLefGeometry(snapshot.lefGeometry);
   return snapshot;
 }

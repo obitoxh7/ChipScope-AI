@@ -1,4 +1,5 @@
 export const DEF_CELL_MASTER_POLICY='DEF_CELL_MASTERS_V1' as const;
+export const DEF_SUPPORTED_ORIENTATIONS=['N','S','E','W','FN','FS','FE','FW'] as const;
 export interface CellNameTokens {
   state:'NAME_PATTERN_ONLY'|'UNSUPPORTED';
   family:string|null;
@@ -46,7 +47,7 @@ export function parseDefCellMasters(text:string):DefCellMasterEvidence {
     if(/\+\s+UNPLACED\b/.test(line))continue;
     const match=line.match(/^\s*-\s+(\S+)\s+(\S+)\s+.*?\+\s+(PLACED|FIXED|COVER)\s+\(\s*([-+]?\d+)\s+([-+]?\d+)\s*\)\s+(\S+)\s*;\s*$/);
     if(!match||match[2]==='+'||!Number.isSafeInteger(Number(match[4]))||!Number.isSafeInteger(Number(match[5]))){reasons.push(`Unsupported or malformed placed master record at line ${i+1}.`);continue;}
-    const orientationState=['N','S','E','W','FN','FS','FE','FW'].includes(match[6])?'REPORTED_SUPPORTED':'UNSUPPORTED';
+    const orientationState=(DEF_SUPPORTED_ORIENTATIONS as readonly string[]).includes(match[6])?'REPORTED_SUPPORTED':'UNSUPPORTED';
     if(orientationState==='UNSUPPORTED')reasons.push(`Unsupported reported orientation at line ${i+1}.`);
     instances.set(match[1],{instanceName:match[1],masterName:match[2],placementStatus:match[3] as DefCellMaster['placementStatus'],locationDbu:[Number(match[4]),Number(match[5])],orientationToken:match[6],orientationState,sourceLine:i+1,naming:cellNameTokens(match[2])});
   }

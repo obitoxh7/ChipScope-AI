@@ -3,6 +3,7 @@ import type { ParsedReport } from '../types';
 import { importedSpatialEvidence } from '../lib/importedSpatialEvidence';
 import { TimingPathExplorer } from './TimingPathExplorer';
 import { PhysicalExplorer } from './PhysicalExplorer';
+import { derivePhysicalFootprints } from '../lib/physicalFootprints';
 import { HistoricalInvestigationPreview } from './HistoricalInvestigationPreview';
 import { comparisonPaths, placementSequence, DELAY_BREAKDOWN } from '../lib/capturePresentation';
 import { buildCaptureGraph } from '../lib/engineering/captureGraph';
@@ -38,6 +39,7 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const physical=loadedPhysical&&view&&loadedPhysical.binding.captureId===view.capture.captureId&&loadedPhysical.binding.manifestSha256===view.capture.manifestSha256
     &&reports.some(r=>r.id===loadedPhysical.binding.placementReportId&&r.ingestionIdentity?.contextIdentity===loadedPhysical.binding.contextIdentity)?loadedPhysical:null;
   const physicalRequest=useRef<AbortController|null>(null);
+  const footprints=useMemo(()=>{try{return physical?derivePhysicalFootprints(physical,reports):undefined;}catch{return undefined;}},[physical,reports]);
   useEffect(()=>{physicalRequest.current?.abort();setPhysical(null);setPhysicalError('');setPhysicalLoading(false);return()=>physicalRequest.current?.abort();},[view]);
   const loadPhysical=async()=>{
     if(!view||physicalLoading)return;const controller=new AbortController();physicalRequest.current=controller;setPhysicalLoading(true);setPhysicalError('');
@@ -141,10 +143,12 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
       {physical?.geometry.die&&<p data-testid="die-geometry">DEF DIEAREA: {physical.geometry.die.bboxDbu.join(', ')} DBU; {physical.geometry.die.bboxMicrons.join(', ')} microns. {physical.geometry.dbuPerMicron} DBU/µm; units line {physical.geometry.unitsLine}; DIEAREA line {physical.geometry.die.sourceLine}. {physical.fileName} · SHA-256 {physical.binding.placementArtifactSha256}.</p>}
       {physical?.geometry.reasons.map(r=><p key={r}>{r}</p>)}
       {physical?.cellMasters&&<p data-testid="cell-master-coverage">Cell-master evidence: {physical.cellMasters.state}; {physical.cellMasters.instances.length} source-backed instance/master associations; {physical.cellMasters.distinctMasters.length} distinct masters. Family and variant tokens describe naming only; electrical drive is unavailable.</p>}
+      <p data-testid="lef-geometry-source" className="[overflow-wrap:anywhere]">{physical?.lefGeometry?`Verified SKY130HD LEF: ${physical.lefGeometry.source.fileName}; SHA-256 ${physical.lefGeometry.source.sha256}; ${footprints?.footprints.length||0} supported placement boxes; ${footprints?.unsupported.length||0} unsupported.`:'Authoritative LEF geometry unavailable; origin-only inspection remains available.'}</p>
+      {footprints&&<p data-testid="footprint-associations">INSTANCE_ORIGIN_IN_HOTSPOT: {footprints.associations.filter(a=>a.relationship==='INSTANCE_ORIGIN_IN_HOTSPOT').length}; INSTANCE_FOOTPRINT_OVERLAPS_HOTSPOT: {footprints.associations.filter(a=>a.relationship==='INSTANCE_FOOTPRINT_OVERLAPS_HOTSPOT').length}. Footprint overlap requires positive area; boundary-only contact is excluded. Origin inclusion retains inclusive boundaries. Both are spatial associations; congestion causation remains unverified. Investigation verdicts are unchanged.</p>}
       <PhysicalCoverageMatrix rows={physicalCoverage(view,physical,span)} />
     </section>
     <p data-testid="physical-coverage">Timing-related placement subset: {view.coordinates.filter(c=>c.type==='PLACEMENT').length} timing-related instances of {view.placedInstances} placed DEF instances, plus {view.hotspots.length} congestion markers. Current rendered origins: {renderedCoordinates.coordinates.filter(c=>c.type==='PLACEMENT').length}. {physical?.geometry.state==='AVAILABLE'?'Die boundary supplied by the verified additive snapshot; core boundary unavailable.':'Die/core boundaries unavailable in the saved representation.'} Padded viewport extents are not physical boundaries. Marker boxes retain native report geometry and source lines; no routing cause is inferred.</p>
-    <div ref={physicalRef} data-testid="physical-inspection-target"><PhysicalExplorer coordinates={renderedCoordinates.coordinates} originCloud={placementMode==='all'} dieGeometry={physical?.geometry} cellMasters={physical?.cellMasters} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
+    <div ref={physicalRef} data-testid="physical-inspection-target"><PhysicalExplorer coordinates={renderedCoordinates.coordinates} originCloud={placementMode==='all'} dieGeometry={physical?.geometry} cellMasters={physical?.cellMasters} footprints={footprints} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
       onSelectHotspot={id => { setHotspots([id]);const pathId=view.findings.find(f => f.hotspotIds.includes(id))?.timingPathId;if(pathId)setSelected(pathId); }} onAction={() => {}} readOnly /></div>
     <details><summary>Resolved instance identities and source lines ({resolved.length})</summary>
       <p>{view.resolutions.filter(r => r.state === 'EXACT').length} exact; {view.resolutions.filter(r => r.state === 'NORMALIZED').length} normalized; {view.resolutions.filter(r => r.state === 'UNRESOLVED' || r.state === 'AMBIGUOUS').length} unresolved or ambiguous.</p>
