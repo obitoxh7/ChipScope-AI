@@ -13,6 +13,8 @@ import { placementOriginCoordinates } from '../lib/placementOrigins';
 import { derivePlacementSpan } from '../lib/placementSpan';
 import { physicalCoverage } from '../lib/physicalCoverage';
 import { PhysicalCoverageMatrix } from './PhysicalCoverageMatrix';
+import { profileCapture } from '../lib/captureProfiler';
+import { CaptureProfiler } from './CaptureProfiler';
 
 export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const result = useMemo(() => {
@@ -49,6 +51,8 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const sequence = useMemo(() => view ? placementSequence(view, view.paths.find(p => p.id === selected)) : null, [view, selected]);
   const spanProjection=useMemo(()=>{const path=view?.paths.find(p=>p.id===selected);try{return {value:view&&path?derivePlacementSpan(view,path):null,error:''};}catch(e){return {value:null,error:e instanceof Error?e.message:'Placement span unavailable.'};}},[view,selected]);
   const span=spanProjection.value;
+  const profile=useMemo(()=>{try{return {value:view&&graph.value?profileCapture(reports,view,graph.value):null,error:''};}catch(e){return {value:null,error:e instanceof Error?e.message:'Capture profiler unavailable.'};}},[reports,view,graph.value]);
+  const physicalRef=useRef<HTMLDivElement>(null);
   useEffect(() => {
     setSelected(view?.findings[0]?.timingPathId || view?.paths[0]?.id || null);
     setHotspots(view?.findings[0]?.hotspotIds || []);
@@ -76,6 +80,8 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
       <p>Tool image: {view.capture.tool.imageId}; executable SHA-256: {view.capture.tool.executableSha256}</p>
       {reports.map(r => <p key={r.id}>{r.fileName} · SHA-256 {r.ingestionIdentity?.artifactChecksum} · report {r.id} · {r.status}</p>)}
     </details>
+    {profile.error&&<p role="alert">{profile.error}</p>}
+    {profile.value&&<CaptureProfiler profile={profile.value} onSelectPath={selectPath} onInspect={id=>{setHotspots([id]);physicalRef.current?.scrollIntoView({block:'center'});}} />}
     {cases.length > 0 && <section aria-label="Engineering comparison" className="space-y-2 rounded border border-white/20 p-3">
       <label htmlFor="capture-case">Compare source-backed cases</label>
       <select id="capture-case" data-testid="capture-case" className="block w-full min-w-0 rounded bg-slate-950 p-2" value={cases.some(p=>p.id===selected) ? selected! : ''} onChange={e=>{if(e.target.value)selectPath(e.target.value);}}>
@@ -133,7 +139,7 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
       <PhysicalCoverageMatrix rows={physicalCoverage(view,physical,span)} />
     </section>
     <p data-testid="physical-coverage">Timing-related placement subset: {view.coordinates.filter(c=>c.type==='PLACEMENT').length} timing-related instances of {view.placedInstances} placed DEF instances, plus {view.hotspots.length} congestion markers. Current rendered origins: {renderedCoordinates.coordinates.filter(c=>c.type==='PLACEMENT').length}. {physical?.geometry.state==='AVAILABLE'?'Die boundary supplied by the verified additive snapshot; core boundary unavailable.':'Die/core boundaries unavailable in the saved representation.'} Padded viewport extents are not physical boundaries. Marker boxes retain native report geometry and source lines; no routing cause is inferred.</p>
-    <div><PhysicalExplorer coordinates={renderedCoordinates.coordinates} originCloud={placementMode==='all'} dieGeometry={physical?.geometry} cellMasters={physical?.cellMasters} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
+    <div ref={physicalRef} data-testid="physical-inspection-target"><PhysicalExplorer coordinates={renderedCoordinates.coordinates} originCloud={placementMode==='all'} dieGeometry={physical?.geometry} cellMasters={physical?.cellMasters} pathSequence={sequence || undefined} selectedPathId={selected} selectedHotspotIds={hotspots}
       onSelectHotspot={id => { setHotspots([id]);const pathId=view.findings.find(f => f.hotspotIds.includes(id))?.timingPathId;if(pathId)setSelected(pathId); }} onAction={() => {}} readOnly /></div>
     <details><summary>Resolved instance identities and source lines ({resolved.length})</summary>
       <p>{view.resolutions.filter(r => r.state === 'EXACT').length} exact; {view.resolutions.filter(r => r.state === 'NORMALIZED').length} normalized; {view.resolutions.filter(r => r.state === 'UNRESOLVED' || r.state === 'AMBIGUOUS').length} unresolved or ambiguous.</p>
