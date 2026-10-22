@@ -1,6 +1,14 @@
 # ChipScope AI offline submission kit
 
-Read this index first. The four numbered documents will teach the code/VLSI concepts, provide a defensible report draft, outline 15 viva slides and a three-minute demonstration, and supply exactly 50 interview questions. Their acceptance state will be updated as Build 7 gates finish. Build 7 features are not yet accepted at this initial checkpoint.
+Read this index first. The four substantive numbered documents teach the actual code/VLSI concepts, provide a defensible report draft, outline 15 viva slides and a three-minute demonstration, and supply exactly 50 interview Q&As. Build 7 source gates for QoR, read-only candidates, typed TCL refusal and measured minimap caching have passed. Final release/launcher/regression evidence is recorded in VERIFICATION.md; a source-gate pass alone is not packaged-release acceptance.
+
+Recommended reading order:
+
+1. [Code and VLSI walkthrough](1_COMPLETE_CODE_AND_VLSI_WALKTHROUGH.md): learn actual modules, evidence flow and debugging.
+2. [B.Tech report draft](2_BTECH_FINAL_PROJECT_REPORT.md): adapt institution/title/signature details while preserving evidence limits.
+3. [15 slides and three-minute demo](3_VIVA_PPT_SLIDES_AND_DEMO_SCRIPT.md): rehearse genuine screens and the backup plan.
+4. [50 interview Q&As](4_TOP_50_VLSI_INTERVIEW_QA.md): defend the engineering concepts and limitations.
+5. [Final verification](VERIFICATION.md): actual source/release commits, tests, manifest, performance and launcher/recovery evidence.
 
 Verified starting point on 22 October 2026: repository `C:\Users\Sai Naveen\OneDrive\Desktop\New folder\chipscopeai`; source commit `4a07e05d51bd0d97e4208c903f71d167ee11a1d2`, originally on `build6-integration-20261018`; isolated current branch `build7-bottleneck-qor`.
 
