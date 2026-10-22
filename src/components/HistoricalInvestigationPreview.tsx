@@ -61,7 +61,7 @@ export function HistoricalInvestigationPreview({selection, available, nativeInde
     </button>
     {result?.status==='RESOLVED' && report && <button data-testid="download-evidence-markdown" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={loading} onClick={download}>Download evidence Markdown</button>}
     {result?.status==='RESOLVED' && <button data-testid="save-investigation" className="rounded border border-white/20 p-2 disabled:opacity-50" disabled={loading||saving} onClick={()=>void save()}>{saving?'Saving investigation…':'Save investigation to Engineering Memory'}</button>}
-    <div data-testid="diagnostic-tcl-status" className="space-y-1 text-sm"><button disabled className="rounded border border-white/20 p-2 opacity-50">Diagnostic TCL export unavailable</button><p>{diagnosticTcl.state}: {diagnosticTcl.reason}</p></div>
+    <div data-testid="diagnostic-tcl-status" className="space-y-1 text-sm"><button disabled className="rounded border border-white/20 p-2 opacity-50">Diagnostic TCL export unavailable</button><p>{diagnosticTcl.state}: {diagnosticTcl.reason}</p><details><summary>Missing compatibility prerequisites</summary><ul>{diagnosticTcl.missingPrerequisites.map(p=><li key={p}>{p}</li>)}</ul></details></div>
     {saved&&<p role="status" data-testid="investigation-saved">{saved}</p>}
     {!available && <p role="status">Unsupported: load the complete matching saved timing, placement and congestion capture first.</p>}
     {loading && <p role="status">Validating the saved capture and selected source path…</p>}
