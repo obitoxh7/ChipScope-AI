@@ -867,6 +867,7 @@ export function PhysicalExplorer({
               {selectedCoords.slice(0, 10).map((sc, scIdx) => (
                 <div
                   key={`${sc.id}-${scIdx}`}
+                  data-testid="physical-object-card" data-object-id={sc.id}
                   className="space-y-3 text-sm font-mono text-slate-300 mb-6 pb-4 border-b border-slate-800/50 last:border-0"
                 >
                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">

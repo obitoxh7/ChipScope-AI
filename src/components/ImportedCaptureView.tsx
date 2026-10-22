@@ -15,6 +15,8 @@ import { physicalCoverage } from '../lib/physicalCoverage';
 import { PhysicalCoverageMatrix } from './PhysicalCoverageMatrix';
 import { profileCapture } from '../lib/captureProfiler';
 import { CaptureProfiler } from './CaptureProfiler';
+import { deriveEcoCandidates } from '../lib/ecoCandidates';
+import { EcoCandidateProfiler } from './EcoCandidateProfiler';
 
 export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const result = useMemo(() => {
@@ -53,6 +55,7 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
   const span=spanProjection.value;
   const profile=useMemo(()=>{try{return {value:view&&graph.value?profileCapture(reports,view,graph.value):null,error:''};}catch(e){return {value:null,error:e instanceof Error?e.message:'Capture profiler unavailable.'};}},[reports,view,graph.value]);
   const physicalRef=useRef<HTMLDivElement>(null);
+  const candidates=useMemo(()=>{const path=view?.paths.find(p=>p.id===selected);try{return {value:view&&graph.value&&path?deriveEcoCandidates(reports,view,graph.value,path,physical):null,error:''};}catch(e){return {value:null,error:e instanceof Error?e.message:'Candidate evidence unavailable.'};}},[reports,view,graph.value,selected,physical]);
   useEffect(() => {
     setSelected(view?.findings[0]?.timingPathId || view?.paths[0]?.id || null);
     setHotspots(view?.findings[0]?.hotspotIds || []);
@@ -115,6 +118,8 @@ export function ImportedCaptureView({ reports }: { reports: ParsedReport[] }) {
     <div className="h-[520px]"><TimingPathExplorer paths={view.paths} selectedPathId={selected} onSelectPath={selectPath} filter="" /></div>
     {selection && <HistoricalInvestigationPreview key={JSON.stringify([selection,view.complete])} selection={selection} available={view.complete} nativeIndex={view.nativeIndices.get(selection.timingPathId)} report={selectedReports[0]} enrichment={{view,reports,graph:graph.value,physical}} />}
     {graph.error && <p role="alert">{graph.error}</p>}
+    {candidates.error&&<p role="alert">{candidates.error}</p>}
+    {candidates.value&&<EcoCandidateProfiler key={candidates.value.timingPathId} profile={candidates.value} onInspect={id=>{setHotspots([id]);physicalRef.current?.scrollIntoView({block:'center'});}} />}
     {graph.value && <CaptureGraphExplorer graph={graph.value} selectedPathId={selected} />}
     {spanProjection.error&&<p role="status">{spanProjection.error}</p>}
     {span&&<section data-testid="placement-span" className="space-y-2 rounded border border-white/20 p-3">

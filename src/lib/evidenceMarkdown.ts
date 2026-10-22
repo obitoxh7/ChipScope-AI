@@ -8,6 +8,8 @@ import { validatePhysicalSnapshot, type DefPhysicalSnapshot } from './defPhysica
 import { derivePlacementSpan } from './placementSpan';
 import { physicalCoverage } from './physicalCoverage';
 import { diagnosticTcl } from './diagnosticTcl';
+import { profileCapture, capturedPathGroup, capturedAnalysisScope } from './captureProfiler';
+import { deriveEcoCandidates } from './ecoCandidates';
 
 export interface EvidenceEnrichment {
   view: NonNullable<ReturnType<typeof importedSpatialEvidence>>;
@@ -108,6 +110,24 @@ export function evidenceMarkdown(input: EvidenceMarkdownInput): string {
         for(const ref of edge.sources||[])lines.push(`  - Source: ${safeFile(ref.fileName)}; SHA-256 ${markdownText(ref.artifactSha256)}; lines ${ref.lineStart??'unavailable'}–${ref.lineEnd??'unavailable'}`);
       }
       if(edges.length>100)lines.push('Additional direct relationships omitted at the 100-edge export bound.');
+      const profile=profileCapture(reports,view,graph),candidates=deriveEcoCandidates(reports,view,graph,path,snapshot);
+      const selectedGroup=profile.groups.find(g=>g.name===capturedPathGroup(path)&&g.scope===capturedAnalysisScope(path));
+      lines.push('', '## Capture Bottleneck and QoR Summary', '',row('Policy',profile.policy),row('Capture coverage',profile.state),row('Captured paths',profile.totalCapturedPaths),row('Supported canonical slack paths',profile.supportedSlackPaths),row('Negative-slack captured paths',profile.negativeSlackPaths),row('Missing slack',profile.missingSlackPaths),row('Unclassified paths',profile.unclassifiedPaths),
+        'Captured-subset quantities are not authoritative full-design WNS/TNS. Groups and check scopes are kept separate.');
+      for(const g of profile.groups)lines.push(`- ${markdownText(g.name??'UNCLASSIFIED')} / ${markdownText(g.scope)}: ${g.paths} paths; ${g.negativeSlackPaths} negative; ${markdownText(g.state)}; Minimum Observed Captured Slack ${markdownText(g.minimumObservedCapturedSlackNs?.toFixed(4))} ns; Captured-Subset Negative-Slack Sum ${markdownText(g.capturedSubsetNegativeSlackSumNs?.toFixed(4))} ns.`);
+      lines.push('', '### Instance associations in the selected source group', '', 'Frequency of association with failing captured paths, not electrical causality. Repeated visits within a path count once.');
+      for(const r of profile.instances.filter(r=>r.groupKey===selectedGroup?.key).slice(0,10))lines.push(`- ${markdownText(r.instanceName)}: ${r.distinctNegativePaths} distinct negative paths; worst ${markdownText(r.worstCapturedSlackNs.toFixed(4))} ns; associated-path negative sum ${markdownText(r.capturedPathNegativeSlackSumNs.toFixed(4))} ns; DEF lines ${r.sources.map(s=>s.lineStart).join(', ')}.`);
+      lines.push('', '## ECO Investigation Candidates', '',row('Policy',candidates.policy),row('Selected path coverage',candidates.state),row('Selected imported path ID',candidates.timingPathId),row('Library-verified replacement candidates','UNAVAILABLE'),row('Expected improvement','UNVERIFIED / unavailable'),row('Executable',false));
+      for(const v of candidates.variants.slice(0,20))lines.push(`- Observed instance ${markdownText(v.instanceName)}: DEF master ${markdownText(v.defMaster)}; ${markdownText(v.masterConsistency)}; ${markdownText(v.state)}; family ${markdownText(v.naming.family)}, variant token ${markdownText(v.naming.variant)} (${markdownText(v.naming.state)}); origin (${v.pointMicrons.join(', ')}) microns; DEF lines ${v.sources.map(s=>s.lineStart).join(', ')}; ${v.occurrenceIds.length} visits; origin-overlap regions ${markdownText(v.hotspotIds.join(', ')||'None observed')}. No replacement or electrical drive ranking inferred.`);
+      if(candidates.variants.length>20)lines.push('Additional instance observations omitted at the 20-instance export bound.');
+      lines.push('', '### Longest supported reported origin hops', '');
+      for(const h of candidates.longHops){lines.push(`- ${markdownText(h.fromInstance)} → ${markdownText(h.toInstance)}: ${markdownText(h.distanceMicrons.toFixed(3))} microns Manhattan span; ${h.pathCoverage}; adjacent unresolved gap ${h.adjacentUnresolvedGap?'YES':'none in adjacent reported hops'}.`,
+        `  - Source origins: (${h.fromPointMicrons.join(', ')}) → (${h.toPointMicrons.join(', ')}) microns.`,
+        `  - Ordered occurrences: ${markdownText(h.fromOccurrenceId)} → ${markdownText(h.toOccurrenceId)}; stage ordinals ${h.fromStageOrdinal} → ${h.toStageOrdinal}; individual timing source lines UNAVAILABLE.`);
+        for(const ref of [...h.fromSources,...h.toSources])lines.push(`  - Source: ${safeFile(ref.fileName)}; line ${ref.lineStart}; SHA-256 ${markdownText(ref.artifactSha256)}`);
+      }
+      if(!candidates.longHops.length)lines.push('UNAVAILABLE: no supported consecutive origin pair.');
+      lines.push(...candidates.limitations.map(v=>`- ${markdownText(v)}`));
     }else lines.push('', '## Selected-path Evidence Graph', '', 'UNAVAILABLE: no compatible graph projection loaded.');
     lines.push('', '## Bounded Physical-Design Evidence Snapshot', '');
     for(const row of physicalCoverage(view,snapshot,span))lines.push(`- ${markdownText(row.domain)}: ${markdownText(row.state)}; ${row.count??'unavailable'}; ${markdownText(row.evidence)}. ${markdownText(row.detail)}`);
