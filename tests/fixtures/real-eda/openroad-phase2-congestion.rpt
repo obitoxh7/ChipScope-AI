@@ -1,0 +1,44 @@
+violation type: Vertical congestion
+	srcs: net:_01960_ net:_01962_ net:_01987_ net:_01989_ net:_13518_/CO[2] net:_13518_/X[5] net:_13518_/_153_ net:_13518_/_156_ net:_13518_/_157_ net:_13518_/_166_ net:_13518_/_168_ net:_13518_/_169_ net:net4500 net:net4538
+	comment: capacity:12 usage:14 congestion:2
+	bbox = (420.9000, 186.3000) - (427.8000, 193.2000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_02126_ net:_03167_ net:_03168_ net:data_wdata_o[2] net:net4815 net:net6440 net:net6504 net:net6510 net:net6527 net:net6536 net:net6608 net:net7231 net:clknet_leaf_47_clk_i_regs
+	comment: capacity:12 usage:13 congestion:1
+	bbox = (310.5000, 13.8000) - (317.4000, 20.7000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_06147_ net:_06170_ net:_06176_ net:_06178_ net:_06231_ net:_06255_ net:_06315_ net:_06359_ net:_06376_ net:_06477_ net:net6397 net:net6211 net:net5287 net:net5904 net:net6210 net:net6399 net:net6398
+	comment: capacity:16 usage:17 congestion:1
+	bbox = (48.3000, 310.5000) - (55.2000, 317.4000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_03589_ net:_03599_ net:_03737_ net:_04935_ net:_04937_ net:net6055 net:net6049 net:net6026 net:net6028 net:net6229 net:net6299 net:net6649 net:net6657
+	comment: capacity:12 usage:13 congestion:1
+	bbox = (338.1000, 96.6000) - (345.0000, 103.5000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_00204_ net:_05977_ net:_05978_ net:_05980_ net:_05987_ net:_06525_ net:_06529_ net:_06530_ net:_06550_ net:_06561_ net:_06574_ net:id_stage_i.controller_i.controller_run_o net:net5661
+	comment: capacity:12 usage:13 congestion:1
+	bbox = (117.3000, 420.9000) - (124.2000, 427.8000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_06125_ net:_06987_ net:_10790_ net:_10818_ net:_13460_ net:net4706 net:net4708 net:net4804 net:net4807 net:net6208 net:net6357 net:net6930 net:net6932 net:net6935
+	comment: capacity:13 usage:14 congestion:1
+	bbox = (462.3000, 255.3000) - (469.2000, 262.2000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_01610_ net:_03218_ net:_08627_ net:net4272 net:net4360 net:net4363 net:net4394 net:net4407 net:net6508 net:net6499 net:net6512 net:net6603 net:net7267 net:clknet_leaf_41_clk_i_regs
+	comment: capacity:12 usage:14 congestion:2
+	bbox = (310.5000, 138.0000) - (317.4000, 144.9000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_00199_ net:_00204_ net:_00341_ net:_05463_ net:_05518_ net:_05978_ net:_05980_ net:_06520_ net:_06529_ net:_06530_ net:_06574_ net:id_stage_i.controller_i.controller_run_o net:net5386 net:net6929
+	comment: capacity:12 usage:14 congestion:2
+	bbox = (117.3000, 407.1000) - (124.2000, 414.0000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_03589_ net:_03599_ net:_03638_ net:_03879_ net:net6027 net:net6029 net:net6055 net:net6241 net:net6049 net:net6026 net:net6028 net:net6091 net:net6299 net:net6649 net:net6657
+	comment: capacity:12 usage:15 congestion:3
+	bbox = (338.1000, 110.4000) - (345.0000, 117.3000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_03589_ net:_03599_ net:_03877_ net:_03879_ net:net6055 net:net6241 net:net6049 net:net6026 net:net6028 net:net6091 net:net6230 net:net6299 net:net6649 net:net6657
+	comment: capacity:12 usage:14 congestion:2
+	bbox = (338.1000, 103.5000) - (345.0000, 110.4000) on Layer -
+violation type: Vertical congestion
+	srcs: net:_03218_ net:_09991_ net:net4272 net:net4360 net:net4394 net:net4407 net:net6508 net:net6499 net:net6512 net:net6603 net:net6862 net:net7267 net:clknet_leaf_41_clk_i_regs
+	comment: capacity:12 usage:13 congestion:1
+	bbox = (310.5000, 131.1000) - (317.4000, 138.0000) on Layer -
