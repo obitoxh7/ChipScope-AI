@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "classification": "locally-captured-genuine-eda-same-context-triplet",
+  "context": {
+    "ownerId": "fixture-owner",
+    "projectId": "chipscopeai",
+    "workspaceId": "fixture-workspace",
+    "design": "ibex_core",
+    "runId": "phase2-ibex-grt1-20261002-run3",
+    "stage": "global-route-one-iteration",
+    "corner": "tt_025C_1v80",
+    "mode": "single-cts-sdc",
+    "scenario": "cts-sdc-8c7f7be8cc3dcae7"
+  },
+  "capture": {
+    "design": "ibex_core",
+    "runId": "phase2-ibex-grt1-20261002-run3",
+    "captureId": "phase2-ibex-grt1-20261002-run3",
+    "routingState": "phase2-ibex-grt1-20261002-run3/grt-call-1",
+    "timingState": "phase2-ibex-grt1-20261002-run3/grt-parasitics-1",
+    "placementState": "phase2-ibex-grt1-20261002-run3/post-route-placement",
+    "snapshotSha256": "f4087e5e8af5cedfc5b37ada4d020ad9b354258579618a2225c85239c767cab8"
+  },
+  "tool": {
+    "imageId": "sha256:2e5bf6fe865e102ca2313aba1d849da50f5973bc91c4212a2f68e7d905a39c8f",
+    "executableSha256": "62dd60d4c77fd03f75a3601507e47f6edcb4dcbe6e24d24c1b1f49b61be17283",
+    "version": "unknown"
+  },
+  "units": {
+    "time": "ns",
+    "distance": "um",
+    "defDbuPerMicron": 1000
+  },
+  "congestionFormat": "openroad-congestion-tr-v1",
+  "artifacts": {
+    "timing": {
+      "file": "openroad-phase2-timing.rpt",
+      "sha256": "732afce8674bbb07d674e2d8451aca1400ae34ad4db60012ad5a9e24944c0ed1"
+    },
+    "placement": {
+      "file": "openroad-phase2-placement.def",
+      "sha256": "45e066dd3d7ea89d6580d1b3a022b41a9917d454f0aa35ea18e9805d18fbfb78"
+    },
+    "congestion": {
+      "file": "openroad-phase2-congestion.rpt",
+      "sha256": "e20c044e8209aed71f4b474b2db2d75bc3652e26915edcf78b507ab3d9163e72"
+    },
+    "snapshot": {
+      "file": "state.odb",
+      "sha256": "f4087e5e8af5cedfc5b37ada4d020ad9b354258579618a2225c85239c767cab8"
+    },
+    "sdc": {
+      "file": "state.sdc",
+      "sha256": "8c7f7be8cc3dcae7e4ae1148d93af99bba5be2e6302488d3c480cafd60e562f3"
+    },
+    "liberty": {
+      "file": "capture.lib",
+      "sha256": "ec0e1067a35c8bf20b11e58d1e8ac53326067e4dac84a125cc1b917a3518d0d9"
+    },
+    "rc": {
+      "file": "setRC.tcl",
+      "sha256": "6aeade350bf498177ea61506db8849a064a71848b05c18ad6a6e1fc5d62c962a"
+    },
+    "script": {
+      "file": "capture.tcl",
+      "sha256": "bfec7ddaaf6bd3204c8ef3ba96628b57649fe50e578ca3c2931532cdfcefa7a6"
+    },
+    "log": {
+      "file": "openroad-capture.log",
+      "sha256": "013c4bc5e418a0098ac9b88084eb3d1280e9d95b3d6e025b78e11f85e28cfcce"
+    },
+    "identities": {
+      "file": "native-identities.tsv",
+      "sha256": "63b41f87772ca292a91a4f83ad44820820e17bf783001770bd4d1be4ff289a7c"
+    },
+    "review": {
+      "file": "independent-review.json",
+      "sha256": "3e3fb88417e803405346afbaed162ceb2738526b97dddbcba32128f5b98bb5de"
+    },
+    "oracle": {
+      "file": "openroad-phase2.oracle.json",
+      "sha256": "1b89e1d574d3a2c887a8c6bad8a693a4c89a1b4093a77a6e59894025c1acb76a"
+    }
+  },
+  "artifactStates": {
+    "timing": {
+      "design": "ibex_core",
+      "runId": "phase2-ibex-grt1-20261002-run3",
+      "captureId": "phase2-ibex-grt1-20261002-run3",
+      "routingState": "phase2-ibex-grt1-20261002-run3/grt-call-1",
+      "timingState": "phase2-ibex-grt1-20261002-run3/grt-parasitics-1",
+      "placementState": "phase2-ibex-grt1-20261002-run3/post-route-placement",
+      "snapshotSha256": "f4087e5e8af5cedfc5b37ada4d020ad9b354258579618a2225c85239c767cab8"
+    },
+    "placement": {
+      "design": "ibex_core",
+      "runId": "phase2-ibex-grt1-20261002-run3",
+      "captureId": "phase2-ibex-grt1-20261002-run3",
+      "routingState": "phase2-ibex-grt1-20261002-run3/grt-call-1",
+      "timingState": "phase2-ibex-grt1-20261002-run3/grt-parasitics-1",
+      "placementState": "phase2-ibex-grt1-20261002-run3/post-route-placement",
+      "snapshotSha256": "f4087e5e8af5cedfc5b37ada4d020ad9b354258579618a2225c85239c767cab8"
+    },
+    "congestion": {
+      "design": "ibex_core",
+      "runId": "phase2-ibex-grt1-20261002-run3",
+      "captureId": "phase2-ibex-grt1-20261002-run3",
+      "routingState": "phase2-ibex-grt1-20261002-run3/grt-call-1",
+      "timingState": "phase2-ibex-grt1-20261002-run3/grt-parasitics-1",
+      "placementState": "phase2-ibex-grt1-20261002-run3/post-route-placement",
+      "snapshotSha256": "f4087e5e8af5cedfc5b37ada4d020ad9b354258579618a2225c85239c767cab8"
+    }
+  },
+  "independentReview": {
+    "reviewer": "Codex native-source review with standalone integer-coordinate verifier (not a separate human review)",
+    "method": "native-openroad-and-source-review",
+    "oracleSha256": "1b89e1d574d3a2c887a8c6bad8a693a4c89a1b4093a77a6e59894025c1acb76a",
+    "evidenceSha256": "3e3fb88417e803405346afbaed162ceb2738526b97dddbcba32128f5b98bb5de",
+    "logSha256": "013c4bc5e418a0098ac9b88084eb3d1280e9d95b3d6e025b78e11f85e28cfcce",
+    "scriptSha256": "bfec7ddaaf6bd3204c8ef3ba96628b57649fe50e578ca3c2931532cdfcefa7a6"
+  }
+}
