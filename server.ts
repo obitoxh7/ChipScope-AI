@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 import { Request, Response } from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
@@ -14,7 +14,7 @@ import { EdaBroker } from './server/edaBroker';
 import { OpenRoadDockerAdapter } from './server/openroadAdapter';
 import { ValidatedActionService } from './server/validatedActions';
 import { Phase4Authorization } from './server/phase4Authorization';
-import { LocalPhase4EvidenceResolver, LOCAL_PHASE4_REGISTRATION } from './server/phase4Evidence';
+import { LocalPhase4EvidenceResolver, LOCAL_PHASE4_REGISTRATION, SAVED_INVESTIGATION_REGISTRATION } from './server/phase4Evidence';
 import { RegisteredReportCapture } from './server/registeredReportCapture';
 import { installReportRoutes } from './server/reportRoutes';
 import { InvestigationMemoryService, installInvestigationRoutes } from './server/investigationMemory';
@@ -53,7 +53,7 @@ const validatedActions = new ValidatedActionService(new EdaBroker(new Map([['ope
 installReportRoutes(app, reportIngestion, securityConfig.mode === 'local' ? new Phase5HypothesisEvidence() : undefined);
 installPhysicalSnapshotRoute(app,reportIngestion,securityConfig.mode==='local');
 let investigationStore:InvestigationStore|undefined;
-installInvestigationRoutes(app,securityConfig.mode==='local'?new InvestigationMemoryService(reportIngestion,new Phase5HypothesisEvidence(),
+installInvestigationRoutes(app,securityConfig.mode==='local'?new InvestigationMemoryService(reportIngestion,new Phase5HypothesisEvidence(SAVED_INVESTIGATION_REGISTRATION),
   ()=>investigationStore??=new InvestigationStore(localInvestigationStoreRoot())):undefined);
 
 app.get('/api/actions/targets', (req: Request, res: Response) => {

@@ -6,6 +6,7 @@ import express from 'express';
 import { FileReportRepository } from '../server/fileReportRepository';
 import { ReportIngestionService } from '../server/ingestion';
 import { Phase5HypothesisEvidence } from '../server/phase5Evidence';
+import { SAVED_INVESTIGATION_REGISTRATION } from '../server/phase4Evidence';
 import { sha256 } from '../server/phase4Target';
 import { installReportRoutes } from '../server/reportRoutes';
 import { installSecurity, readSecurityConfig, apiErrorHandler } from '../server/security';
@@ -15,7 +16,7 @@ import type { SavedInvestigationSelection } from '../src/lib/engineering/investi
 const repository=new FileReportRepository(resolve('.verification/layout-20261011/private-profile/ChipScopeAI/report-store-v1',sha256(resolve(process.cwd()))));
 const service=new ReportIngestionService(repository);
 const records=await service.list('local-developer',100);
-const adapter=new Phase5HypothesisEvidence();
+const adapter=new Phase5HypothesisEvidence(SAVED_INVESTIGATION_REGISTRATION);
 const timing=records.find(r=>r.report.metrics.timing_paths?.length)!;
 const selected=timing.report.metrics.timing_paths!.find(p=>p.provenance?.sourceLineStart===27957)!;
 const selection:SavedInvestigationSelection={captureId:timing.report.captureProvenance!.captureId,manifestSha256:timing.report.captureProvenance!.manifestSha256,reportId:timing.report.id,timingPathId:selected.id!};

@@ -49,7 +49,7 @@ test('registered geometry gets the existing owner/workspace grant and preserves 
   const { record } = await service.ingest('local-developer', file, content);
   assert.equal(record.context.workspaceId, 'chipscopeai-local');
   assert.equal(record.report.ingestionIdentity?.ownerId, 'local-developer');
-  assert.equal(record.report.captureProvenance?.sourceContext.ownerId, 'laptop-9mbrioq2\\sai naveen');
+ assert.equal(record.report.captureProvenance?.sourceContext.ownerId, 'fixture-owner');
   assert.equal(record.report.spatialEvidence?.kind, 'congestion');
   assert.equal(record.report.content, '');
   assert.equal((await service.list('other-owner')).length, 0);

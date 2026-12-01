@@ -4,7 +4,7 @@
   "context": {
     "ownerId": "fixture-owner",
     "projectId": "chipscopeai",
-    "workspaceId": "fixture-workspace",
+    "workspaceId": "fixture historical workspace",
     "design": "ibex_core",
     "runId": "phase2-ibex-grt1-20261002-run3",
     "stage": "global-route-one-iteration",
@@ -79,7 +79,7 @@
     },
     "oracle": {
       "file": "openroad-phase2.oracle.json",
-      "sha256": "1b89e1d574d3a2c887a8c6bad8a693a4c89a1b4093a77a6e59894025c1acb76a"
+      "sha256": "0587ec407fa322b63d4617d048b0662fbddb9dcda8862f9396c27d93c3beebf8"
     }
   },
   "artifactStates": {
@@ -114,7 +114,7 @@
   "independentReview": {
     "reviewer": "Codex native-source review with standalone integer-coordinate verifier (not a separate human review)",
     "method": "native-openroad-and-source-review",
-    "oracleSha256": "1b89e1d574d3a2c887a8c6bad8a693a4c89a1b4093a77a6e59894025c1acb76a",
+    "oracleSha256": "0587ec407fa322b63d4617d048b0662fbddb9dcda8862f9396c27d93c3beebf8",
     "evidenceSha256": "3e3fb88417e803405346afbaed162ceb2738526b97dddbcba32128f5b98bb5de",
     "logSha256": "013c4bc5e418a0098ac9b88084eb3d1280e9d95b3d6e025b78e11f85e28cfcce",
     "scriptSha256": "bfec7ddaaf6bd3204c8ef3ba96628b57649fe50e578ca3c2931532cdfcefa7a6"

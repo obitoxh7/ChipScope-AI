@@ -19,6 +19,11 @@ export interface CaptureRegistration {
  * pinned manifest preserves the original OS owner/workspace as provenance. */
 export const LOCAL_PHASE4_REGISTRATION: CaptureRegistration = immutable({
   directory: resolve(process.cwd(), 'tests/fixtures/real-eda'),
+  manifestSha256: 'efe2575c6a9b12f62688a4083aaaf70ae82809e9ee94358d2abebc752fcd5e0d',
+  context: { ownerId: 'local-developer', projectId: 'chipscopeai', workspaceId: 'chipscopeai-local', design: 'ibex_core', runId: 'phase2-ibex-grt1-20261002-run3', stage: 'global-route-one-iteration', corner: 'tt_025C_1v80', mode: 'single-cts-sdc', scenario: 'cts-sdc-8c7f7be8cc3dcae7' },
+});
+export const SAVED_INVESTIGATION_REGISTRATION: CaptureRegistration = immutable({
+  directory: resolve(process.cwd(), 'captures/phase2-ibex-grt1-20261002-run3'),
   manifestSha256: '90cdbe41b1124500d4661103f78e96f79b85ac396ae4c241eb9ade1b90cdf4a2',
   context: { ownerId: 'local-developer', projectId: 'chipscopeai', workspaceId: 'chipscopeai-local', design: 'ibex_core', runId: 'phase2-ibex-grt1-20261002-run3', stage: 'global-route-one-iteration', corner: 'tt_025C_1v80', mode: 'single-cts-sdc', scenario: 'cts-sdc-8c7f7be8cc3dcae7' },
 });
